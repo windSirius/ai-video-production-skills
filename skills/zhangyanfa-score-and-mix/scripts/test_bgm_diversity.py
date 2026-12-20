@@ -61,6 +61,50 @@ class DiversityTest(unittest.TestCase):
         self.assertTrue(result["warnings"])
         self.assertNotIn("approval", result)
 
+    def multi_track_plan(self):
+        plan = copy.deepcopy(self.plan)
+        plan.update(schema="bgm_discovery_v2", target_frame_count=900)
+        for candidate in plan["candidates"]:
+            candidate["track_ids"] += ["t8", "t9"]
+            candidate["score_sections"] = [
+                {"start_frame": i * 300, "end_frame": (i + 1) * 300,
+                 "track_id": tid, "job": "advance this argument", "energy": "restrained then resolving",
+                 "transition": {"kind": "crossfade", "duration_frames": 60, "reason": "new evidence"}}
+                for i, tid in enumerate(candidate["track_ids"])]
+        return plan
+
+    def test_multitrack_timeline_passes_and_padding_track_list_fails(self):
+        plan = self.multi_track_plan()
+        self.assertEqual(audit(self.catalog, self.history, plan)["status"], "PASS")
+        for section in plan["candidates"][0]["score_sections"]:
+            section["track_id"] = "t4"
+        self.assertEqual(audit(self.catalog, self.history, plan)["status"], "FAIL")
+
+    def test_multitrack_cannot_count_alternate_versions_as_new_works(self):
+        plan = self.multi_track_plan()
+        self.catalog["tracks"][9]["composition_id"] = "work8"
+        self.assertTrue(any("three works" in e for e in audit(self.catalog, self.history, plan)["errors"]))
+
+    def test_multitrack_requires_complete_timing_and_transition(self):
+        plan = self.multi_track_plan()
+        plan["candidates"][0]["score_sections"][1]["start_frame"] += 1
+        plan["candidates"][1]["score_sections"][1].pop("transition")
+        errors = audit(self.catalog, self.history, plan)["errors"]
+        self.assertTrue(any("gaps or overlaps" in e for e in errors))
+        self.assertTrue(any("timed transition" in e for e in errors))
+
+    def test_multitrack_audition_must_demonstrate_all_sources(self):
+        plan = self.multi_track_plan()
+        manifest = {"source_receipts": [{"source_id": t["track_id"], "sha256": t["sha256"]}
+                                        for t in self.catalog["tracks"]], "candidates": []}
+        for c in plan["candidates"]:
+            manifest["candidates"].append({"candidate_id": c["candidate_id"],
+                "source_ids": c["track_ids"],
+                "checkpoints": [{"source_id": tid} for tid in c["track_ids"]]})
+        self.assertEqual(audit(self.catalog, self.history, plan, manifest)["status"], "PASS")
+        manifest["candidates"][0]["checkpoints"] = manifest["candidates"][0]["checkpoints"][:1]
+        self.assertTrue(any("demonstrate every" in e for e in audit(self.catalog, self.history, plan, manifest)["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,7 +17,9 @@ description: "用本地 VoxCPM/VoxCPM2 生成并修复长篇旁白母带：保�
 
 用户明确要求试读改句时，先保存新的正典候选及逐字变更记录，绑定原已批稿、用户原话和新稿 SHA；候选只能进入 `quality_tuning` 小范围试音，不冒用原稿批准进入整批生产。不得为改善合成而擅自填入语气词。
 
-本技能不生成 SRT，不修改正典专名，也不处理视频轨道。操作 VoxCPM 页面时读取 [references/voxcpm-adapter.md](references/voxcpm-adapter.md)；发生发音代理、拼接、修复或版本冲突时读取 [references/authority-and-release.md](references/authority-and-release.md)。
+本技能不生成 SRT，不修改正典专名，也不处理视频轨道。默认使用 [ANE 本地适配](references/ane-runtime.md)；只有维护旧 Gradio 任务时才操作 VoxCPM 页面并读取 [references/voxcpm-adapter.md](references/voxcpm-adapter.md)；发生发音代理、拼接、修复或版本冲突时读取 [references/authority-and-release.md](references/authority-and-release.md)。
+
+新作者在自己的新项目中使用授权参考，预检和生成都显式传入同一份 `--rule`。生成前核对项目冻结的声线 SHA。任何自定义配置都不能覆盖既有狐久项目的参考。外部分词器与模型需自行部署，仓库不包含声音样本。
 
 ### 狐久固定声线参考
 
@@ -46,7 +48,9 @@ generating → machine_verified → awaiting_human_audition → released
 
 ### 1. 切段与生成
 
-狐久后续配音以用户选定的 **E 标准**为默认，读取并把[固定生成参数](references/foxjiu-generation-profile.json)复制到本期不可变输入中，再以 `generation_profile: {path, sha256}` 绑定。采用 VoxCPM2、10 步、CFG 2.0；MPS/float32、参考模式、规范化和种子策略也按记录执行。开场首个种子为 700102，其他块和重试按确定性公式派生并留痕；不能把一个种子视为所有文本的听感保证。E 是听感比较基准，声线仍用无量塔原件。新稿从 E 起步，不例行重跑参数网格，也不擅自升级到 16 步或提高 CFG；确有质量问题时按下述流程局部比较并保留原基线。旧期冻结输入保持原有权威。
+选择多版开头、检查全篇重音和返修接缝时，按[整段试配与复听](references/narration-review.md)执行。
+
+狐久新配音默认使用 **ANE / Core ML**。读取并把[固定生成参数](references/foxjiu-generation-profile.json)复制到本期不可变输入中，以 `generation_profile: {path, sha256}` 绑定；执行方式见 [ANE 运行适配](references/ane-runtime.md)。维持 VoxCPM2、10 步、CFG 2.0、无量塔原件和参考＋续接模式。开场首个种子为 700102，其他块和重试按固定公式派生。原版 MPS/CPU 与 MLX 8-bit 已退出默认流程，不自动回退或重新下载；旧期冻结配置和已批准音频保持原有权威。新稿不例行重跑参数网格，确有质量问题时保留当前基线再局部比较。
 
 质量参数必须显式写入输入清单。使用本机支持的 VoxCPM2 API 时，以 `inference_timesteps=10`、`cfg_value=2.0` 为初始试配基线；这是官方 API 默认值，不是听感保证。已有实际试听通过的配置优先保留，不为低内存或追求速度擅自降低步数、精度或生成块长度。出现起句过快、断句不自然、音色不稳，或用户要求提高生成质量时，执行[参数对比与听感选择](references/quality-tuning.md)，再冻结本期配置；不能把“步数更高”直接写成“质量更好”。
 
@@ -68,6 +72,12 @@ generating → machine_verified → awaiting_human_audition → released
 
 只修已经证实的点击、异常静音、削波、响度或错误片段。按顺序拼接，不拉伸语速。任何再生成、拼接、淡化、标准化或修复都会产生新文件，使旧 SHA、词面收据和试听批准失效。
 
+#### 整合后停顿检查与修复（每次必做）
+
+每次整合出完整配音后，包括局部重配后重新整合，必须先完成全篇停顿检查和必要修复，再对实际修复母带做最终 QA、交付完整试听。不得等用户听出问题后才做；逐块通过、拼接成功或没有长静音告警都不能代替此步。具体执行 [整合后停顿修复](references/pause-repair.md)。
+
+重点筛查分块首尾叠加的静音、句内异常间隔与不合语义的断句；结合波形、正典、词级时间和上下文逐处决定。检查是必做，删除数量不设配额：正常句读、换气和音素闭塞应保留，无异常也须留下绑定实际母带 SHA 的检查记录。修复后保留旧版、逐处删除清单、原版到新版时间映射及对照试听入口，不能覆盖已接受原件或把机器结果写成人工听感通过。
+
 对实际最终母带执行：完整解码、时长与格式、响度和峰值、全文 ASR、零未解释插入/替换/删除、专名热点、每个接缝前后至少 1.5 秒的边界检查。相似度只能排序，不能覆盖词面错误。
 
 ### 3. 完整人工试听
@@ -79,6 +89,8 @@ generating → machine_verified → awaiting_human_audition → released
 人工批准必须先形成独立的 `human_audition_v1` 收据，绑定当前正典与母带 SHA，并明确 `complete_master_audition=true`、`full_speed_1x_audition=true`。状态工具只读取和核验该收据，不得根据命令参数自行制造“已完整试听”。任何后续变更都会使批准失效。只有机器检查全部通过、人工试听为 `approved` 且批准 SHA 与当前母带一致时，才能写 `released` 和 `release_ready=true`。
 
 使用 `scripts/audio_release_state.py` 创建和推进状态；不要手改状态字段，也不要根据文件名里的 `final` 推断当前母带。
+
+用户在同一次持续试听任务中已被明确要求以 1× 完整试听，随后批准已展示的完整当前母带时，不要求每条回复重复速度。使用 `speed_confirmation_basis=contextual_requested_1x` 并绑定原请求、当前母带展示、完整通过回复及范围判断；详见[持续试听的上下文确认](references/authority-and-release.md#持续试听的上下文确认)。这不是将局部通过扩大为全篇通过，也不声称助手实际听过。
 
 ## 交付
 

@@ -15,20 +15,21 @@ description: 将已批准的 A/B/C 计划和 BGM 安全地生成 720p 分轨与�
 
 - 本期所需 A/B/C 审批和 BGM 审批均绑定当前 SHA；
 - 实际最终配音、最终 SRT、timing contract、轨道计划和资产均冻结；
-- `assembly_mode=jianying|hyperframes` 已在初始化时确定；
-- 本地非 iCloud scratch、磁盘保留值和恢复目录可用。
+- 采用用户初版字幕时间基线时核对 `user_timing_lock.json` 与正式帧契约绑定，运行 `subtitle-timeline/scripts/user_timing_lock.py check` 确认当前 SRT 零时间漂移；审核代理及 A/B/C/BGM 均使用同一契约，禁止渲染时按音频重排、拉伸字幕或自行计算各轨时钟。新版时间轴必须有用户明确授权与旧锁替代记录。
+- 读取 `delivery_spec.final_assembly` 与交付模式，执行[总控交付政策](../zhangyanfa-video-production/references/submission-contracts-v2.md#默认交付政策2026-10-24-起唯一维护位置)；独立交付无需装配应用；
+- resolver 分配的缓存、磁盘保留值和恢复目录可用；用户已明确冻结 iCloud 路径时遵守其配置，不私自迁移。
 
 ## 720p 审核
 
 先按需生成 A 全长代理，以及包含全部 active ranges 与时间码的 B/C 分轨审核文件；用户要求全长分轨时生成完整时间轴版本。随后必须生成一条覆盖 `[0,target_frame_count)` 的全长整合代理，真实包含：
 
 ```text
-A + B + C + 最终配音 + 最终字幕 + 已选BGM
+A + B + 最终配音 + 最终字幕（含居中/标红样式）+ 已选BGM + C（仅启用时）
 ```
 
 整合代理必须使用正式时钟、边界、几何、字幕、自动化和转场，只降低空间分辨率或审片码率。用户对其 SHA 的明确通过与 `formal_render_authorization` 是两个事件；一句话同时明确二者时可以同时登记。
 
-审核用字幕可以是可开关叠加层，不能因此默认烧入 A 母版。v2 按冻结 `delivery_mode`、`a_subtitle_baked`、`final_subtitle_baked` 和分轨音频政策生成；实际全长 BGM 必须绑定第八步所选试听。展示代理时明确下一步与输出规格；用户在这个上下文中回复“审核通过，进入下一步”可由总控记录两项事件，无须重复问同一授权。
+审核用字幕可以是可开关叠加层，不能因此默认烧入 A 母版。新项目读取 [track-design 的关键字幕样式及开头／问句渐显预设](../zhangyanfa-track-design/references/foxjiu-evidence-card-style.md)，Remotion 可复用 `assets/remotion/FadeEmphasis.tsx` 与相邻时钟函数：当前原句在底部或居中只能有一个实例，关键词按原文标红；不另叠同义 C。保持 SRT/配音/帧契约不变，检验排版切换边界，交付字幕包保留样式侧车。v2 按冻结 `delivery_mode`、`a_subtitle_baked`、`final_subtitle_baked` 和分轨音频政策生成；实际全长 BGM 必须绑定第八步所选试听。展示代理时明确下一步与输出规格；用户在这个上下文中回复“审核通过，进入下一步”可由总控记录两项事件，无须重复问同一授权。
 
 启动任何正式 A/B/C 渲染命令前必须运行 `scripts/formal_render_preflight.py --project-root PROJECT`。它要求 `CURRENT.current_stage=10_formal_render`，当前 `integrated_proxy_720` 文件/SHA 与其 artifact-bound approval 一致，并在审批账中找到绑定同一 proxy SHA、当前 authority revision 和用户原话的 `formal_render_authorization`。preflight 非 PASS 时不得调用 supervisor。
 
@@ -36,13 +37,19 @@ v2 preflight 还会重新核对实际稿件/声音/素材/A 轨审查证据、�
 
 ## 2K60 安全渲染
 
-读取 [macos-safe-rendering.md](references/macos-safe-rendering.md)。正式分轨严格按 `A → B → C` 串行，全局仅允许一个渲染进程和一个 worker。优先使用本地 staging、低内存模式、VideoToolbox 和按真实编辑边界分块；每个完成块都有输入指纹、输出 SHA、完整解码与边界收据。
+读取 [macos-safe-rendering.md](references/macos-safe-rendering.md)。正式分轨仅对启用轨道按 `A → B → C` 串行（新默认 C 关闭），全局仅允许一个渲染进程和一个 worker。优先使用本地 staging、低内存模式、VideoToolbox 和按真实编辑边界分块；每个完成块都有输入指纹、输出 SHA、完整解码与边界收据。
 
 监督器使用 `caffeinate` 防休眠并记录内存、swap、`memory_pressure`、磁盘余量、热状态、进程活性与帧进度。出现严重压力、磁盘越线、热状态异常或长时间无进展时，终止当前进程组，保留已通过块，冷却后缩短分块并从最后有效收据继续。禁止并行渲染另一轨来“节省时间”。
 
+B 出场时的 A 背景模糊读取 [动态 B 与背景聚焦规范](../zhangyanfa-track-design/references/foxjiu-evidence-card-style.md#动态-b-与-a-背景聚焦)。它属于 A 的派生处理，不能用透明 B 代替；整合预览与独立 A 使用同一帧配置，B 和字幕保持清晰。
+
 ## B/C 输出
 
-B/C 的 fps 与目标帧数必须等于 A 轨权威。使用 alpha 还是全帧纯绿在轨道计划中冻结；不得把局部绿色矩形塞进透明素材。每页可读时间、每个边界 `-1/0/+1` 和真实 key/alpha 模式都要验收。
+实现与视觉验收读取[共同版式要求](../zhangyanfa-track-design/references/foxjiu-evidence-card-style.md#共同版式与交付)，核对实际图片窗口、文字比例及动画中的图文对齐；不把实验像素坐标固化为通用模板。
+
+B/C 的 fps 与目标帧数必须等于 A 轨权威。后续狐久项目默认冻结 `b_output_mode=alpha`、`c_output_mode=disabled`；只有历史或明确启用 C 时才用 `c_output_mode=alpha`，交付真正带透明通道的独立轨，叠加时无需色度抠像。执行 [透明分轨交付](references/alpha-delivery.md)。按[原文对读与动效检查](../zhangyanfa-track-design/references/overlay-checks.md)用 scripts/audit_overlay_frame.py 核验解码帧。绿幕只兼容原有冻结工程或用户本次明确指定的输出，不作为透明失败后的自动降级。每页可读时间、每个边界 `-1/0/+1` 和实际透明叠加都要验收。
+
+使用 AE 生成辅助组件时读取 [ae-component-rendering.md](references/ae-component-rendering.md)，核对原生工程、实际输出与透明叠加；这不改变本期总控和正式渲染前提。
 
 ## 最终整合与 QA
 

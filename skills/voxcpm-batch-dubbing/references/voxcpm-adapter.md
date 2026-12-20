@@ -1,5 +1,7 @@
 # VoxCPM Gradio 适配
 
+此处仅用于旧 Gradio 工程和界面维护。新配音默认走 [ANE / Core ML](ane-runtime.md)，不启动旧原版模型；下述生成块长度与语义规则仍适用于所有后端。
+
 ## 字段
 
 - `Transcript of Reference Audio`：参考音频实际说出的原文；

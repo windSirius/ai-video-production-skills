@@ -1,5 +1,7 @@
 # 安装、更新与首次运行
 
+初次接手请先看[独立创作者快速开始](START_HERE.md)，那里会先建立自己的声音和品牌配置，再初始化项目。只下载 ZIP 时直接从创建虚拟环境开始。
+
 所有相对命令均从仓库根目录执行。生产模块共九个，完整列表在 [skill_catalog.json](skill_catalog.json)；五个兼容/可选模块仅在对应旧工程或学习任务中安装。仓库提供工作流指令和检查工具，模型、素材和制作服务另按 [DEPENDENCIES.md](DEPENDENCIES.md) 准备。
 
 ## 准备工具环境
@@ -58,15 +60,15 @@ python tools/install_skills.py --mode symlink --apply
 
 ## 新项目初始化
 
-以下例子创建独立的示例项目。正式制作先按用户需求确定题目和格式；稳定 `episode_key` 不能拿来复用另一集的缓存。
+以下示例沿用内置系列配置。新作者请使用前述独立配置示例并传入自己的 `--house-style`。正式制作先按用户需求确定题目和格式；稳定 `episode_key` 不能拿来复用另一集的缓存。
 
 ```bash
 python skills/zhangyanfa-video-production/scripts/workflow.py init \
   --root "$HOME/Documents/视频工作区/01_项目/示例系列/01_示例主题" \
   --title '示例主题' --theme '验证工作目录与状态入口' \
   --width 2560 --height 1440 --fps 60 \
-  --cut-policy per_caption_refresh --tracks A,B,C,BGM \
-  --b-output-mode green --c-output-mode green \
+  --cut-policy per_caption_refresh --tracks A,B,BGM \
+  --b-output-mode alpha \
   --assembly-tool hyperframes \
   --delivery-mode independent_tracks --a-subtitles exclude \
   --episode-key DEMO_EP001 \
@@ -80,7 +82,7 @@ python skills/zhangyanfa-video-production/scripts/workspace_layout.py doctor \
   --root "$HOME/Documents/视频工作区/01_项目/示例系列/01_示例主题"
 ```
 
-`init` 只创建项目、冻结请求与路径并建立导航，不能产生稿件、配音、审批或渲染授权。打开项目里的 `00_开始这里.md`，各阶段产物按 `v001/v002` 保存。缓存根不能位于 iCloud，也不能与项目和原始素材库重叠。已有项目使用 `status`，不要再次 `init`；命令完整参数以 `--help` 为准。
+`init` 只创建项目、冻结请求与路径并建立导航，不能产生稿件、配音、审批或渲染授权。打开项目里的 `00_开始这里.md`，各阶段产物按 `v001/v002` 保存。默认使用本地缓存，独立于项目和原始素材库。明确使用云端缓存的项目通过 `--cloud-cache-user-quote` 保留当期选择。已有项目使用 `status`，不要再次 `init`；命令完整参数以 `--help` 为准。
 
 ## 本机配置与参考声音
 

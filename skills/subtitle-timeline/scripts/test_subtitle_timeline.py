@@ -16,6 +16,7 @@ from audit_srt import audit
 from freeze_timing import freeze
 from repair_srt import merge_duplicates
 from srt_utils import Caption, sha256
+from user_timing_lock import check_lock, timing_rows, fingerprint
 
 
 class SubtitleTimelineTest(unittest.TestCase):
@@ -205,6 +206,7 @@ class SubtitleTimelineTest(unittest.TestCase):
         self.assertEqual(rejected, [])
 
     def test_freeze_produces_integer_frame_contract(self) -> None:
+        timing_lock = self.make_timing_lock()
         self.write_audio_state("released", True)
         qa = audit(self.audit_args("candidate_final"))
         qa_path = self.root / "subtitle_qa.json"
@@ -231,6 +233,52 @@ class SubtitleTimelineTest(unittest.TestCase):
         self.assertTrue(all(isinstance(row["start_frame"], int) for row in cues["cues"]))
         self.assertEqual(manifest["state"], "final_frozen")
         self.assertTrue(manifest["downstream_allowed"])
+        self.assertEqual(contract["user_timing_check"]["timing_lock_sha256"], sha256(timing_lock))
+        self.assertEqual(cues["user_timing_check"]["status"], "pass")
+
+    def make_timing_lock(self) -> Path:
+        snapshot = self.root / "initial_snapshot.srt"
+        snapshot.write_bytes(self.srt.read_bytes())
+        rows = timing_rows(snapshot)
+        path = self.root / "user_timing_lock.json"
+        path.write_text(json.dumps({"schema_version": "user_srt_timing_lock_v1",
+                                    "snapshot": {"path": str(snapshot), "sha256": sha256(snapshot)},
+                                    "cues": rows, "timing_sha256": fingerprint(rows)}))
+        return path
+
+    def test_timing_lock_rejects_shared_target(self):
+        from unittest.mock import patch
+        from user_timing_lock import main
+        dst = self.root / 'conflict.json'
+        with patch('sys.argv', ['user_timing_lock', 'lock', '--srt', str(self.srt),
+                                '--snapshot', str(dst), '--output', str(dst), '--user-quote', '固定时间']), patch('builtins.print'):
+            self.assertEqual(main(), 1)
+            self.assertFalse(dst.exists())
+
+    def test_timing_lock_allows_text_correction_but_rejects_interior_boundary_drift(self) -> None:
+        path = self.make_timing_lock()
+        original = self.srt.read_text()
+        self.srt.write_text(original.replace("第一句", "第一句话"))
+        self.assertEqual(check_lock(path, self.srt)["status"], "pass")
+        # Same overall duration, but one interior timestamp moved by 1 ms.
+        self.srt.write_text(original.replace("00:00:01,000", "00:00:01,001", 1))
+        self.assertEqual(check_lock(path, self.srt)["status"], "fail")
+        self.write_audio_state("released", True)
+        self.assertIn("user_timing_drift", audit(self.audit_args("candidate_final"))["failures"])
+
+    def test_timing_lock_rejects_renumbering_and_merging(self) -> None:
+        path = self.make_timing_lock()
+        original = self.srt.read_text()
+        self.srt.write_text(original.replace("\n\n2\n", "\n\n3\n"))
+        self.assertEqual(check_lock(path, self.srt)["status"], "fail")
+        self.srt.write_text("1\n00:00:00,000 --> 00:00:02,000\n第一句第二句\n")
+        self.assertEqual(check_lock(path, self.srt)["status"], "fail")
+
+    def test_timing_lock_rejects_modified_source_snapshot(self) -> None:
+        path = self.make_timing_lock()
+        (self.root / "initial_snapshot.srt").write_text(self.srt.read_text() + "\n")
+        with self.assertRaisesRegex(ValueError, "snapshot changed"):
+            check_lock(path, self.srt)
 
     def test_candidate_rejects_shallow_forged_release_files(self) -> None:
         master_sha = sha256(self.master)

@@ -283,7 +283,13 @@ class WorkflowV2Test(unittest.TestCase):
         self.assertEqual(before,(self.root/'approvals/approval_ledger.jsonl').read_bytes())
         self.cli('approve','--role','b_review','--quote','BGM选择A','--shown-at',when,'--presentation',str(receipt),'--scope','B',expected=2)
         receipt,when = self.presentation(['bgm_review'])
-        self.cli('approve','--role','bgm_review','--quote','BGM选择B','--shown-at',when,'--presentation',str(receipt),'--scope','BGM',expected=2)
+        for quote in ('BGM选择B', 'BGM我选了B', '选择B', 'B', 'B：测试', '配乐就用方案B', 'BGM=A，BGM=B'):
+            with self.subTest(quote=quote):
+                self.cli('approve','--role','bgm_review','--quote',quote,'--shown-at',when,'--presentation',str(receipt),'--scope','BGM',expected=2)
+        self.register('bgm_review', {'candidate_id':'BG_A'})
+        receipt,when = self.presentation(['bgm_review'])
+        self.cli('approve','--role','bgm_review','--quote','A','--shown-at',when,'--presentation',str(receipt),'--scope','BGM')
+        self.assertIn('approval_id', self.items()['bgm_review'])
 
     def test_same_bytes_shown_before_registration_can_be_approved(self):
         self.through_07(); self.stage_08(approve=False)
@@ -319,24 +325,148 @@ class WorkflowV2Test(unittest.TestCase):
                 meta={**self.a_meta,'selected_segments_sha256':self.ref(self.selected)['sha256'],'submission_review':self.ref(self.a_report)}
                 self.register('a_review',meta,expected=2)
 
+    def test_timing_lock_rechecks_every_cue_and_source_snapshot(self):
+        checker = SKILLS/'subtitle-timeline/scripts/user_timing_lock.py'
+        srt = self.file('source.srt', '1\n00:00:00,000 --> 00:00:03,000\n首句\n\n2\n00:00:04,000 --> 00:00:10,000\n末句\n')
+        lock, snapshot = self.root/'timing-lock.json', self.root/'snapshot.srt'
+        cmd = [sys.executable, str(checker)]
+        subprocess.run(cmd+['lock','--srt',str(srt),'--snapshot',str(snapshot),'--output',str(lock),
+                            '--user-quote','采用这个时间轴'],check=True,capture_output=True)
+        baseline = json.loads(subprocess.check_output(cmd+['check','--lock',str(lock),'--srt',str(srt)]))
+        narration = self.ref(self.voice)
+        clock = {'schema_version':'timing_contract_v1','status':'frozen','audio_master_sha256':narration['sha256'],
+                 'cue_count':2,'total_frames':600,'fps_num':60,'fps_den':1,'user_timing_check':baseline}
+
+        def errors():
+            caption = {**self.ref(srt),'meta':{'cue_count':2,'target_frame_count':600}}
+            clock['final_srt_sha256'] = caption['sha256']
+            return workflow.contracts.check_submission(self.root,'timing_contract',
+                self.ref(self.file('clock.json',clock)),{'delivery_spec':self.spec()},
+                {'narration':narration,'subtitle':caption})
+
+        self.assertFalse(errors())
+        srt.write_text(srt.read_text().replace('03,000','03,100'))
+        self.assertIn('timing lock', str(errors()))
+        srt.write_bytes(snapshot.read_bytes())
+        snapshot.write_text('changed')
+        self.assertIn('timing lock', str(errors()))
+
+    def test_bound_reuse_exception_and_semantic_hold(self):
+        self.through_07(); self.stage_08(approve=False)
+        rows = json.loads(self.selected.read_text())
+        report = json.loads(self.a_report.read_text())
+        spec = self.spec()
+        spec['max_reuse_groups'] = 0
+
+        def freeze():
+            self.selected.write_text(json.dumps(rows))
+            report['bindings']['selected_segments'] = self.ref(self.selected)
+
+        def verify():
+            item = {'meta': {**self.a_meta, 'selected_segments_sha256': self.ref(self.selected)['sha256']}}
+            workflow.contracts.check_a_submission(self.root, report, {'delivery_spec':spec}, item)
+
+        rows[1].update({k:rows[0][k] for k in ('visual_family_id','source_id','source_sha256')})
+        rows[1].update(source_in=rows[0]['source_out'], source_out=7)
+        freeze()
+        with self.assertRaisesRegex(ValueError, 'physical-shot'):
+            verify()
+        spec['cut_policy'] = 'semantic_hold'
+        verify()
+        # A real replay cannot be hidden under the continuous-shot policy.
+        rows[1].update(source_in=0)
+        freeze()
+        with self.assertRaisesRegex(ValueError, 'physical-shot'):
+            verify()
+        decision = self.file('decision.json', {
+            'decision':'approved','user_quote':'保留已通过画面，登记本期例外',
+            'track_plan':report['bindings']['track_plan'],
+        })
+        exception = {'schema':'artifact_bound_reuse_exception_v1','user_decision':self.ref(decision),
+                     'selected_segments':self.ref(self.selected),'max_repeated_groups':1,
+                     'max_group_occurrences':2,'retain_adjacent_continuous_shot_edits':True}
+        report['reuse_exception'] = self.ref(self.file('exception.json', exception))
+        verify()
+        rows[1]['start_frame'] += 1
+        freeze()
+        with self.assertRaisesRegex(ValueError, 'unchanged reviewed plan'):
+            verify()
+        exception['selected_segments'] = self.ref(self.selected)
+        report['reuse_exception'] = self.ref(self.file('exception.json', exception))
+        with self.assertRaisesRegex(ValueError, 'physical-shot'):
+            verify()
+        decision.write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'changed bound file'):
+            verify()
+
+    def test_reference_footage_requires_the_authorized_source(self):
+        self.through_07(); self.stage_08(approve=False)
+        rows = json.loads(self.selected.read_text())
+        report = json.loads(self.a_report.read_text())
+        source = self.ref(self.file('synthetic-clip.dat', 'fixture bytes'))
+        rows[0].update(visual_type='original_reference_clip', source_sha256=source['sha256'])
+        self.selected.write_text(json.dumps(rows))
+        report['bindings']['selected_segments'] = self.ref(self.selected)
+        item = {'meta': {**self.a_meta, 'selected_segments_sha256':self.ref(self.selected)['sha256']}}
+
+        def verify():
+            workflow.contracts.check_a_submission(self.root, report, {'delivery_spec':self.spec()}, item)
+
+        with self.assertRaisesRegex(ValueError, 'forbidden visual type'):
+            verify()
+        approval = {'schema':'bound_reference_footage_authorization_v1','decision':'approved',
+                    'user_quote':'请用这段已授权的原片对照画面',
+                    'track_plan':report['bindings']['track_plan'],'selected_segments':self.ref(self.selected),
+                    'sources':[{'source_id':rows[0]['source_id'], 'artifact':source}]}
+        report['reference_footage_authorization'] = self.ref(self.file('approved_source.json', approval))
+        verify()
+        approval['sources'][0]['source_id'] = rows[1]['source_id']
+        report['reference_footage_authorization'] = self.ref(self.file('approved_source.json', approval))
+        with self.assertRaisesRegex(ValueError, 'source identity'):
+            verify()
+
     def test_negative_and_partial_scope_decisions(self):
         for quote in ('不通过','还没审核','还没审批','等待审批','未审核通过','继续','先别渲染'):
             with self.assertRaises(workflow.WorkflowError): workflow.decision_text('a_review',quote)
         self.assertEqual(workflow.decision_text('b_review','A不通过，B通过','B通过'),'B通过')
         self.assertEqual(workflow.decision_text('b_review','A不通过、B通过','B通过'),'B通过')
         with self.assertRaises(workflow.WorkflowError): workflow.decision_text('a_review','A不通过','通过')
+        for role in ('a_review','b_review','c_review'):
+            for quote in ('BGM选择A，进入下一步', 'BGM选择B，进入下一步', 'BGM选择C，进入下一步'):
+                with self.assertRaises(workflow.WorkflowError): workflow.decision_text(role,quote)
+            workflow.decision_text(role, 'A、B、字幕 C 全部通过，BGM选择D')
+
+    def test_caption_emphasis_default_keeps_bgm_and_disables_c(self):
+        fresh=Path(self.temp.name)/'caption-default'
+        result=subprocess.run([sys.executable,str(SCRIPT),'init','--root',str(fresh),
+                               '--title','字幕强调默认测试','--theme','关闭C仍保留BGM',
+                               '--width','2560','--height','1440','--fps','60',
+                               '--cut-policy','per_caption_refresh','--house-style',str(self.profile)],
+                              capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        spec=json.loads((fresh/'authority_bundle.json').read_text())['delivery_spec']
+        self.assertEqual(spec['active_tracks'],['A','B','BGM'])
+        self.assertEqual(spec['c_output_mode'],'disabled')
+        self.assertEqual(spec['b_output_mode'],'alpha')
+        self.assertEqual(spec['final_assembly'],'none')
+        # The existing explicit A/B/C setup must remain usable for older projects.
+        self.assertIn('C',self.spec()['active_tracks'])
+        self.assertEqual(self.spec()['c_output_mode'],'green')
 
     def test_default_new_profile_and_missing_display(self):
         fresh=Path(self.temp.name)/'default'
         result=subprocess.run([sys.executable,str(SCRIPT),'init','--root',str(fresh),'--title','默认模板测试','--theme','冻结默认规格',
                                '--width','2560','--height','1440','--fps','60','--cut-policy','per_caption_refresh',
-                               '--tracks','A,B,C,BGM','--b-output-mode','green','--c-output-mode','green','--assembly-tool','hyperframes',
+                               '--tracks','A,B,C,BGM',
                                '--episode-key','TEST_EP001','--cache-root',str(Path(self.temp.name)/'cache'),'--media-root',str(Path(self.temp.name)/'media')],
                               capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr)
         spec=json.loads((fresh/'authority_bundle.json').read_text())['delivery_spec']
         self.assertEqual(spec['production_contract_version'],2)
         self.assertEqual(spec['delivery_mode'],'independent_tracks')
+        self.assertEqual(spec['final_assembly'],'none')
+        self.assertEqual(spec['b_output_mode'],'alpha')
+        self.assertEqual(spec['c_output_mode'],'alpha')
         self.assertFalse(spec['a_subtitle_baked'])
         with self.assertRaises(workflow.WorkflowError): workflow.validate_presentation(self.root,None,'b_review',{},'')
 

@@ -19,7 +19,7 @@ def font_codepoints(path):
     off=offsets[b'cmap']; count=struct.unpack_from('>H',b,off+2)[0]; points=set()
     for i in range(count):
         platform,encoding,relative=struct.unpack_from('>HHI',b,off+4+8*i)
-        if platform not in (0,3): continue
+        if platform != 0 and not (platform == 3 and encoding in (1,10)): continue
         sub=off+relative; fmt=struct.unpack_from('>H',b,sub)[0]
         if fmt==12:
             groups=struct.unpack_from('>I',b,sub+12)[0]
@@ -34,6 +34,7 @@ def font_codepoints(path):
                 delta=struct.unpack_from('>h',b,deltas+2*k)[0]; offset=struct.unpack_from('>H',b,ranges+2*k)[0]
                 for cp in range(a,min(z,65534)+1):
                     glyph=(cp+delta)&65535 if not offset else struct.unpack_from('>H',b,ranges+2*k+offset+2*(cp-a))[0]
+                    if offset and glyph: glyph=(glyph+delta)&65535
                     if glyph: points.add(cp)
     return points
 
@@ -123,7 +124,7 @@ def render(card,style,font_path):
     c.update(language='zh-Hans',font_family=style['font']['family'],font_style=style['font']['style'],font=ref(font_path),
         style_id=style['style_id'],style=ref(DEFAULT_STYLE),review_status='awaiting_actual_overlay_review',
         typography_qa=dict(status='PASS',placements=placements,text_overflow_count=0,missing_glyph_count=0),
-        geometry_preserved=True,output_mode='green_screen_master')
+        geometry_preserved=True,output_mode='alpha_master')
     if old is not None and im.getbbox()!=old.getbbox():raise ValueError(c['id']+': approved outer bounds changed')
     return im,c
 

@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -14,6 +15,45 @@ from audit_lore_script import TRADITIONAL_CHINESE_PROFILE, SYNTAX_DIMENSIONS, au
 
 
 class LoreAuditTest(unittest.TestCase):
+    def test_work_title_is_not_viewer_address(self):
+        path = self.write_script('在《请选择你的阵营》中，愚者讨论幻月游戏。')
+        self.assertEqual(audit(path, path)['second_person']['body_count'], 0)
+        path.write_text('在《请选择你的阵营》中，你会发现愚者讨论幻月游戏。', encoding='utf-8')
+        self.assertEqual(audit(path, path)['second_person']['body_count'], 1)
+
+    def test_complete_current_master_can_supply_readaloud_evidence(self) -> None:
+        import importlib.util
+        loader = importlib.util.spec_from_file_location("readthrough_release_test", Path(__file__).resolve().parents[2] / "voxcpm-batch-dubbing/scripts/audio_release_state.py")
+        voice = importlib.util.module_from_spec(loader)
+        loader.loader.exec_module(voice)
+        path = self.write_script("他抬起手，指向远处的山。")
+        review_path = self.write_review(path, full_speed_1x_read=False)
+        master = path.parent / "master.wav"
+        with wave.open(str(master), "wb") as handle:
+            handle.setnchannels(1); handle.setsampwidth(2); handle.setframerate(16000); handle.writeframes(b"\0\0" * 3200)
+        def put(name, value):
+            target = path.parent / name
+            target.write_text(json.dumps(value), encoding="utf-8")
+            return target
+        def ref(target): return {"path":str(target), "sha256":sha256_file(target)}
+        qa = put("audio_qa.json", {"status":"pass","canonical_sha256":sha256_file(path),"master_sha256":sha256_file(master),
+            "machine_checks":{key:"pass" for key in voice.REQUIRED_MACHINE_CHECKS}})
+        audition = put("audition.json", {"schema_version":"human_audition_v1","status":"approved", "master_path":str(master),
+            "master_sha256":sha256_file(master),"canonical_sha256":sha256_file(path),"complete_master_audition":True,
+            "full_speed_1x_audition":True,"reviewer":"user","approval_ref":"test-full-audition","approved_at":"2026-08-30T00:00:00Z"})
+        state, _ = voice.release(voice.transition_to_audition(voice.machine_verified(path,master,qa)),master,audition)
+        manifest = put("audio_manifest.json", state)
+        evidence = put("readthrough.json", {"schema":"full_master_readthrough_v1","manuscript_sha256":sha256_file(path),
+            "audio_manifest":ref(manifest),"review_basis":"user_complete_master_audition","notes":"User heard the actual complete rendering of exactly this script."})
+        review = json.loads(review_path.read_text()); review["readaloud_evidence"] = ref(evidence)
+        review_path.write_text(json.dumps(review), encoding="utf-8")
+        result = audit(path,path,syntax_review=review_path)
+        self.assertEqual(result["status"], "pass", result["errors"])
+        self.assertFalse(review["full_speed_1x_read"])
+        master.write_bytes(b"mutated")
+        result = audit(path,path,syntax_review=review_path)
+        self.assertEqual(result["status"], "fail")
+
     def write_script(self, text: str) -> Path:
         directory = Path(tempfile.mkdtemp())
         path = directory / "口播纯文本.md"

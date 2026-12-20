@@ -48,3 +48,11 @@ contact_sheets/
 *.pt
 *.onnx
 *.bin
+
+# Private creator profiles, local narration and review state
+voice_reference.json
+generation_profile.json
+source_manifest.json
+house_style.json
+accepted-opening-samples.json
+approval_ledger.jsonl

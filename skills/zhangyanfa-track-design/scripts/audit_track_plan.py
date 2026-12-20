@@ -185,6 +185,7 @@ def main() -> int:
     parser.add_argument("--required-tracks", default="A")
     parser.add_argument("--stage", choices=["proposed", "reviewed"], default="reviewed")
     parser.add_argument("--output-json", type=Path)
+    parser.add_argument("--cut-policy", choices=["per_caption_refresh", "semantic_hold"], default="per_caption_refresh")
     args = parser.parse_args()
 
     rows = read_tsv(args.plan)
@@ -335,7 +336,11 @@ def main() -> int:
                 == previous_row.get("visual_family_id", "").strip()
             )
             override_id = current_row.get("continuity_override_id", "").strip()
-            if (not refreshed or same_shot or overlaps_source or same_family) and override_id not in overrides:
+            hold = (
+                args.cut_policy == "semantic_hold" and same_source and same_family
+                and previous[4] == current[3] and current[5] >= previous[6] - FLOAT_TOLERANCE
+            )
+            if not hold and (not refreshed or same_shot or overlaps_source or same_family) and override_id not in overrides:
                 errors.append(f"row {current[0]}: A per_caption_refresh violation without approved override")
 
     a_cues = {item[2] for item in parsed_by_track["A"]}
@@ -353,6 +358,7 @@ def main() -> int:
     report = {
         "status": "PASS" if not errors else "FAIL",
         "stage": args.stage,
+        "cut_policy": args.cut_policy,
         "row_count": len(rows),
         "cue_count": len(a_cues),
         "track_row_counts": {track: len(items) for track, items in parsed_by_track.items()},

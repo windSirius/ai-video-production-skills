@@ -11,7 +11,7 @@ description: 根据本期唯一点击承诺和官方人物资产制作六种真�
 
 ## 前提
 
-冻结本期一句话点击承诺、标题池、官方/用户主体素材、授权和最近三期封面。封面首先要在无字缩略图中讲清本期人物关系或命题，不能靠标题挽救错误镜头。
+冻结本期一句话点击承诺、标题池、官方或用户提供的主体素材、授权和三张对照封面。封面首先要在无字缩略图中讲清本期人物关系或命题，不能靠标题挽救错误镜头。
 
 ## 六种 16:9 概念
 
@@ -19,17 +19,49 @@ description: 根据本期唯一点击承诺和官方人物资产制作六种真�
 
 先做 A–F 六张真正不同的叙事方向。不同必须体现在动作、人物关系、机位、空间或核心视觉命题；仅换颜色、排字、背景纹理或局部光效不算新概念。制作时读取 [cover-identity-and-layout.md](references/cover-identity-and-layout.md)。
 
-六张成品必须有六个不同的实际 SHA。manifest 逐张列 `source_ids`，并绑定 `cover_sources` 的真实文件/SHA、职责与已清权状态；同时绑定至少三张最近封面，完成并记录 recent-cover 对比。
+六张成品必须有六个不同的实际 SHA。manifest 逐张列 `source_ids`，并绑定 `cover_sources` 的真实文件/SHA、职责与已清权状态；同时在 `recent_covers` 绑定至少三张对照封面。优先使用本系列最近三期的封面。新系列若没有足够的往期样本，用有权使用的独立对标图补齐，逐张在记录中标为 `comparison_type: benchmark`，注明来源并说明比较结果。
 
 ## 主体与生成边界
 
 - 官方人物、武器、UI 和图标默认使用官方/用户资产做确定性合成。
-- ImageGen 默认只生成背景、气氛与光效；用户明确授权完整场景后才可生成角色，但授权不等于身份通过。
+- 狐久系列背板必须使用下述冻结资产，禁止用 ImageGen 逐期生成纸张、背景或替代整页；不得以气氛、光效或调色为由改变固定纸面。用户明确要求的例外需记录范围，不能自动成为后续默认。角色生成仍需明确授权，授权不等于身份通过。
 - 不让图像模型生成中文标题；文字使用本地字体排版。
 
-## 狐久封面字体与排版
+## 选择封面配置
 
-狐久「障眼法考据」封面设计前，必须读取 [foxjiu-cover-typography.md](references/foxjiu-cover-typography.md)。用户指的是**整体画面模拟书页的物理质感**：纸纤维、纸边、卷角或书脊参与构图，人物画面与文字置于同一页中；不是把游戏截图换成宋体大标题。主标题保留文悦新青年体 J W8，通过文字配色、大小、分组与纸面构造突出题眼。字形、纸面质感、人物避让及 320px 缩略图必须实际检查，字体文件/SHA、文字边界及本版样式快照写入排版清单。该偏好只约束狐久系列；用户明确指定优先，不重写旧契约。 默认采用用户已确认的 **P2 撕页考据手账**：16:9 与 4:3 左字右图、3:4 上图下字，朱红纸签承载核心疑问。设计前查看参考文档中绑定的三种画幅样例；每期更换人物与题眼，继续满足六稿叙事差异。
+按本期冻结的 `request_contract.json` 中的 `house_style.cover.default_style_variant` 和系列身份选用对应规则。下方两套规则各自独立。已有项目沿用原先的配置和审批。
+
+### 新创作者自有背板
+
+其他创作者在自己的样式文件里设置 `cover.default_style_variant=creator_custom`。总控初始化时用 `--house-style` 指向这份配置。本期使用自己的品牌名、已获授权的字体、配色和底图，不套用狐久的栏目字、字体或背板。无需运行狐久背板脚本，也不修改仓库的固定清单。
+
+按尺寸准备三种构图。将自有底图与字体保存在授权位置，按实际文件分别登记 SHA-256、允许的变换和授权范围。把各画幅使用的底图写入 `cover_sources`，在排版清单保存字体、配色、文字边界、角色位置和布局操作。换图后重新审核受影响的画幅。首期也要完成下文的六稿、对照和衍生画幅审核。
+
+### 狐久系列固定背板
+
+仅狐久的 `p2_torn_paper_research_notebook` 使用 `foxjiu-p2-fixed-v1`。公开仓库提供 [校验清单](assets/foxjiu-fixed-backplate-v1/manifest.json)，授权原图由使用者在仓库外保管。`--asset-dir` 指向同时包含下列四个原文件的目录，校验始终采用随技能发布的清单。
+
+| 文件 | 用途 | 尺寸 |
+|---|---|---|
+| `source.png` | 冻结纸面原图，仅用于核验 | 1672×941 |
+| `backplate_16_9.png` | 六张横版与所选定稿 | 2560×1440 |
+| `backplate_4_3.png` | 4:3 独立排版 | 2400×1800 |
+| `backplate_3_4.png` | 3:4 独立排版 | 1800×2400 |
+
+在技能目录执行，`COVER_SOURCES` 指向本期分配的 `covers/vNNN/sources`，`ASSET_DIR` 指向有权使用的原件目录。
+
+```bash
+python3 scripts/prepare_fixed_backplate.py --asset-dir "$ASSET_DIR" --output-dir "$COVER_SOURCES"
+python3 scripts/prepare_fixed_backplate.py --asset-dir "$ASSET_DIR" --output-dir "$COVER_SOURCES" --check-only
+```
+
+准备命令校验四个文件，只复制三个画幅和清单。送审前用第二条命令复核。旧安装如已有完整的同版资产，可省略 `--asset-dir`。任一文件缺失或摘要不符时，先恢复同 SHA 的原件。不要修改校验清单或以样图、重绘纸张替代原件。
+
+合成时把对应画幅的背板原尺寸放到最底层。禁止重裁、翻转、调色、换纹理或重画撕边。人物、图版和纸签单独组版。`cover_sources` 登记实际文件和 SHA，排版清单记录 `backplate_id`、背板 SHA、样式快照及底层变换。脚本只验证文件。另检查实际合成代码和成图中的纸面，防止整页滤镜改变底图。
+
+### 狐久系列排版
+
+制作前查看 [书页排版和三幅参考图](references/foxjiu-cover-typography.md)。16:9 与 4:3 左字右图，3:4 上图下字。只保留主标题、核心疑问纸签和左上角栏目字“障眼法考据”。主标题与栏目字均用文悦新青年体 J W8，栏目字色值为 `#b32622`。不加作者前缀、游戏名、版本号、期数、副标、署名、页脚、解释句或图说。样例里多出的文字不沿用。原生画面内不可分离的文字不属于新增排版。逐层检查字体、文字范围、脸部遮挡及缩略图可读性。用户指定的例外只在约定范围内生效。
 
 ## 审核顺序
 
@@ -42,7 +74,7 @@ description: 根据本期唯一点击承诺和官方人物资产制作六种真�
 5. `thumbnail_pass`：小图可读且主体明确；
 6. `edge_artifact_pass`：无白边、接缝、伪线和异常肢体。
 
-将六张 16:9 与最近三期无字封面并排；人物站位、尺度、标题预留、颜色职责和光向中有三项高度重复时，先改叙事镜头，不能只换字。
+将六张 16:9 与三张对照封面并排；排除强制统一的背板、栏目字和系列配色后，人物站位、尺度、标题预留和人物光向中有三项高度重复时，先改叙事镜头，不能只换字。
 
 ## 选择与多画幅
 
@@ -59,16 +91,17 @@ description: 根据本期唯一点击承诺和官方人物资产制作六种真�
 ## 输出
 
 ```text
-cover/cover_sources.json
-cover/concepts_16_9/A-F
-cover/review_sheet_16_9.jpg
-cover/review_manifest.json
-cover/approved/cover_16_9.*
-cover/approved/cover_4_3.*
-cover/approved/cover_3_4.*
-cover/cover_qa.json
+covers/vNNN/sources/cover_sources.json
+covers/vNNN/concepts_16_9/A-F
+covers/vNNN/qa/review_sheet_16_9.jpg
+covers/vNNN/qa/review_manifest.json
+covers/vNNN/selected/cover_16_9.*
+covers/vNNN/selected/cover_4_3.*
+covers/vNNN/selected/cover_3_4.*
+covers/vNNN/qa/cover_qa.json
 ```
 
 ## 脚本
 
+- `scripts/prepare_fixed_backplate.py`：仅用于狐久固定背板，校验授权原件与项目副本。
 - `scripts/audit_cover_manifest.py`：检查六稿差异声明、来源、批准的 16:9 与多画幅 QA。

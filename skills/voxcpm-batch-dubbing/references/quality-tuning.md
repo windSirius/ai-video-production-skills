@@ -2,11 +2,11 @@
 
 用于起句抢拍、断句不自然、音色不稳，或明确要求提高合成质量的局部试音。先定位正文、发音代理、韵律和信号中哪一项有问题，再做有边界的对比。不要每一期无理由重跑参数网格。
 
-狐久已由用户选定 E 为后续标准，具体值见[固定生成参数](foxjiu-generation-profile.json)。E 的听审偏好优先于未经试听的高步数候选；以下网格用于确有问题时的定点排查，不取代已经选定的默认。新输入绑定本期冻结的 `generation_profile` 副本，预检会核验其 SHA、参数及种子策略；不能修改参数后仍宣称使用 E。不同设备或模型版本需要重新验证，不把本机效果直接外推。
+狐久当前默认是用户选定的 ANE / Core ML，参数以[固定生成参数](foxjiu-generation-profile.json)为唯一权威。用户的听审选择优先于未经试听的高步数候选；以下比较只用于明确的质量问题。旧 E（MPS/float32）仅保留在历史记录中，不自动恢复、下载或加载。不同实现的相同数字种子并不产生相同随机噪声，不能将跨后端差异全部归因于量化。
 
 ## 参数的实际含义
 
-先核对当前安装源码的 `VoxCPM._generate` 签名及模型实现，记录版本或 commit 与关键源码 SHA。网页示例可能比本机新，不能直接把新参数传给旧 API。
+先核对当前安装源码的 `VoxCPM2Generator.generate_streaming` 签名及模型实现（旧原版任务才检查 `VoxCPM._generate`），记录版本或 commit 与关键源码 SHA。网页示例可能比本机新，不能直接把新参数传给旧 API。
 
 | 项目 | 初始选择 | 如何使用 |
 | --- | --- | --- |
@@ -17,7 +17,7 @@
 | `retry_badcase` | 显式 `false` | 受控对比关闭隐藏重试；重做必须产生可追溯的新 attempt 和种子。 |
 | 参考模式 | 当前已验证模式 | 狐久保持固定原件与逐字参考文案；Ultimate Cloning 的 prompt/reference 都使用相同原件。 |
 
-依据：[官方 Python API 示例](https://github.com/OpenBMB/VoxCPM#python-api)、[API 实现](https://github.com/OpenBMB/VoxCPM/blob/main/src/voxcpm/core.py)、[CFG 求解实现](https://github.com/OpenBMB/VoxCPM/blob/main/src/voxcpm/modules/locdit/unified_cfm.py)。10 步 / CFG 2.0 是核对版本时的默认示例；升级后重新核对，不能沿用过期签名。没有确认实现的 `temperature`、`top_p`、`speed`、`seed` 等参数不得自行添加；旧 API 的种子通过实际使用的 Python / NumPy / Torch 及设备 RNG 设置并记录。
+依据：[官方 Python API 示例](https://github.com/OpenBMB/VoxCPM#python-api)、[API 实现](https://github.com/OpenBMB/VoxCPM/blob/main/src/voxcpm/core.py)、[CFG 求解实现](https://github.com/OpenBMB/VoxCPM/blob/main/src/voxcpm/modules/locdit/unified_cfm.py)。10 步 / CFG 2.0 是核对版本时的默认示例；升级后重新核对，不能沿用过期签名。没有确认实现的 `temperature`、`top_p`、`speed`、`seed` 等参数不得自行添加；ANE 使用显式 `seed` 参数；旧 API 的种子通过实际使用的 Python / NumPy / Torch 及设备 RNG 设置并记录。
 
 ## 最小对比流程
 

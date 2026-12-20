@@ -1,0 +1,38 @@
+{
+  "profile_id": "foxjiu-evidence-overlay-v3",
+  "B": {
+    "default": "evidence_image_red_rectangle_short_explanation",
+    "comparison": "content_driven_single_dual_or_multiple_evidence_views",
+    "outer_card": false,
+    "source_credit": "metadata_only",
+    "highlight_coordinates": "source_pixels_transformed_to_display",
+    "book_presentation": "original_page_then_source_crop_zoom_then_speech_aligned_red_box"
+  },
+  "C": {
+    "enabled_default": false,
+    "legacy_only_unless_explicitly_requested": true
+  },
+  "shared": {
+    "secondary_small_text": false,
+    "font": "WenYue_XinQingNianTi_J-W8",
+    "language": "zh-Hans",
+    "source_text": "preserve_original",
+    "delivery": "independent_alpha",
+    "subtitle_safe_area": "actual_episode_caption_bounds",
+    "geometry": "content_and_actual_A_dependent",
+    "layout_policy_reference": "references/foxjiu-evidence-card-style.md#共同版式与交付"
+  },
+  "implementation": "design_contract_not_legacy_renderer_input",
+  "captions": {
+    "default": "bottom",
+    "emphasis": "center_current_cue",
+    "highlight": "selected_source_text_red",
+    "single_instance": true,
+    "preserve_text_and_clock": true,
+    "style_sidecar": "tracks/subtitles/emphasis.json",
+    "emphasis_preset": "center_single_line_smooth_fade_v1",
+    "emphasis_reference": "references/foxjiu-evidence-card-style.md#居中缓慢渐显预设",
+    "underline": false,
+    "display_punctuation": "preserve_unless_explicit_override"
+  }
+}

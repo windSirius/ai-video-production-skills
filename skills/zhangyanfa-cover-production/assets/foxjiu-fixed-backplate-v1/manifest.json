@@ -1,0 +1,47 @@
+{
+  "schema": "foxjiu_fixed_backplate_v1",
+  "id": "foxjiu-p2-fixed-v1",
+  "scope": "Foxjiu series only. Images are not included in this distribution.",
+  "source": {
+    "file": "source.png",
+    "sha256": "5dfa1c5be8a1ee4d13af20412c4e77bece808607f9c8198f0095dd85416470f2",
+    "size": [
+      1672,
+      941
+    ],
+    "provenance": "Frozen blank paper for the Foxjiu profile. Supply authorized local originals separately.",
+    "contains_characters_or_text": false
+  },
+  "variants": {
+    "16:9": {
+      "file": "backplate_16_9.png",
+      "size": [
+        2560,
+        1440
+      ],
+      "sha256": "2c284d0f2b9349a18d097309775cea4e89b7a76b25532e9d5e6c6c8ab18aaecd",
+      "one_time_derivation": "resize LANCZOS",
+      "runtime_transform": "none"
+    },
+    "4:3": {
+      "file": "backplate_4_3.png",
+      "size": [
+        2400,
+        1800
+      ],
+      "sha256": "d83d7b58ef9b8584ae9cac35900f04d65c8305634c7e73581ba56d95ed014b98",
+      "one_time_derivation": "resize LANCZOS",
+      "runtime_transform": "none"
+    },
+    "3:4": {
+      "file": "backplate_3_4.png",
+      "size": [
+        1800,
+        2400
+      ],
+      "sha256": "1934c9ecd4ab0689728bb92f4c99dccc94346b85cb127e6f07659da43dbc4462",
+      "one_time_derivation": "rotate 90 degrees counterclockwise then resize LANCZOS",
+      "runtime_transform": "none"
+    }
+  }
+}
