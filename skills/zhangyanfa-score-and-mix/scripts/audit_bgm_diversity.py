@@ -30,6 +30,62 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def audit_score_sections(row: dict, tracks: dict, target: Any) -> list[str]:
+    """Validate actual chapter usage, not merely a list of additional songs."""
+    errors: list[str] = []
+    label = str(row.get("candidate_id"))
+    sections = row.get("score_sections")
+    if not isinstance(target, int) or isinstance(target, bool) or target <= 0:
+        return [f"{label}: v2 requires frozen target_frame_count"]
+    if not isinstance(sections, list) or not sections:
+        return [f"{label}: v2 requires full-length score_sections"]
+    cursor = 0
+    used: set[str] = set()
+    works: set[str] = set()
+    previous_work = None
+    switches = 0
+    for section in sections:
+        if not isinstance(section, dict):
+            errors.append(f"{label}: malformed score section")
+            continue
+        start, end = section.get("start_frame"), section.get("end_frame")
+        valid_bounds = all(isinstance(v, int) and not isinstance(v, bool) for v in (start, end))
+        if not valid_bounds or start != cursor or end <= start or end > target:
+            errors.append(f"{label}: score sections must cover the frozen clock without gaps or overlaps")
+        if valid_bounds:
+            cursor = end
+        tid = section.get("track_id")
+        if tid not in tracks:
+            errors.append(f"{label}: unknown section track_id {tid}")
+            continue
+        used.add(tid)
+        work = tracks[tid]["composition_id"]
+        works.add(work)
+        transition = section.get("transition", {})
+        if not isinstance(transition, dict):
+            transition = {}
+        if previous_work is not None and work != previous_work:
+            switches += 1
+            duration = transition.get("duration_frames")
+            if (not transition.get("kind") or not str(transition.get("reason", "")).strip()
+                    or not isinstance(duration, int) or isinstance(duration, bool) or duration < 0
+                    or (valid_bounds and duration > end - start)):
+                errors.append(f"{label}: each change of work needs a timed transition and narrative reason")
+        previous_work = work
+        if not str(section.get("job", "")).strip() or not str(section.get("energy", "")).strip():
+            errors.append(f"{label}: each section needs narrative job and energy direction")
+    if cursor != target:
+        errors.append(f"{label}: score sections do not reach target_frame_count")
+    if used != set(row.get("track_ids", [])):
+        errors.append(f"{label}: listed tracks must equal tracks actually used in score_sections")
+    exception = row.get("multi_track_exception", {})
+    explicit = (isinstance(exception, dict) and str(exception.get("user_quote", "")).strip()
+                and str(exception.get("reason", "")).strip())
+    if (len(works) < 3 or switches < 2) and not explicit:
+        errors.append(f"{label}: each v2 option needs at least three works and two changes; a user-directed exception needs the actual quote")
+    return errors
+
+
 def audit(catalog: dict, history: dict, plan: dict,
           review_manifest: dict | None = None) -> dict[str, Any]:
     errors: list[str] = []
@@ -117,6 +173,10 @@ def audit(catalog: dict, history: dict, plan: dict,
         if any(tid not in shortlist_ids for tid in tids):
             errors.append(f"{candidate_id}: all tracks must come from the evaluated shortlist")
         families(tids, str(candidate_id))
+        if plan.get("schema") == "bgm_discovery_v2":
+            errors.extend(audit_score_sections(row, tracks, plan.get("target_frame_count")))
+            if row.get("multi_track_exception"):
+                warnings.append(f"{candidate_id}: verify multi_track_exception against actual user instruction")
         leads.append(tracks[lead]["composition_id"])
         palette = tracks[lead].get("palette")
         if palette and palette != "unclassified":
@@ -150,11 +210,13 @@ def audit(catalog: dict, history: dict, plan: dict,
             cid = row.get("candidate_id")
             actual_ids.add(cid)
             actual_shas = set()
+            checkpoint_shas = set()
             for point in row.get("checkpoints", []):
                 source = receipts.get(point.get("source_id"), {})
                 digest = point.get("source_sha256") or source.get("sha256")
                 if digest:
                     actual_shas.add(digest)
+                    checkpoint_shas.add(digest)
                 if point.get("source_sha256") and source.get("sha256") != point["source_sha256"]:
                     errors.append(f"{cid}: checkpoint and source receipt disagree")
             # Multi-track manifests may list all exact sources at candidate level.
@@ -163,11 +225,13 @@ def audit(catalog: dict, history: dict, plan: dict,
                     actual_shas.add(receipts[sid].get("sha256"))
             if not actual_shas or actual_shas != candidate_source_shas.get(cid):
                 errors.append(f"{cid}: audition source identities differ from discovery plan")
+            if plan.get("schema") == "bgm_discovery_v2" and checkpoint_shas != candidate_source_shas.get(cid):
+                errors.append(f"{cid}: v2 audition checkpoints must demonstrate every planned work, not only list source_ids")
         if actual_ids != seen_ids:
             errors.append("review manifest: candidate set differs from discovery plan")
 
     return {
-        "schema": "bgm_diversity_audit_v1",
+        "schema": "bgm_diversity_audit_v2" if plan.get("schema") == "bgm_discovery_v2" else "bgm_diversity_audit_v1",
         "status": "PASS" if not errors else "FAIL",
         "scope": "declared composition identity, source binding and reuse; not human audition",
         "history_scope": history.get("scope"),
@@ -191,6 +255,8 @@ def main() -> int:
     parser.add_argument("--history", type=Path, required=True)
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--review-manifest", type=Path)
+    parser.add_argument("--require-multitrack", action="store_true",
+                        help="New Foxjiu submissions must use bgm_discovery_v2, never legacy single-track plans")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     documents = {}
@@ -202,6 +268,8 @@ def main() -> int:
             bindings[key] = {"path": str(path.resolve()), "sha256": sha256_file(path)}
     result = audit(documents["catalog"], documents["history"], documents["plan"],
                    documents.get("review_manifest"))
+    if args.require_multitrack and documents["plan"].get("schema") != "bgm_discovery_v2":
+        result["errors"].append("new submission requires bgm_discovery_v2 multi-track chapter plan")
     tracks = {row["track_id"]: row for row in documents["catalog"].get("tracks", [])}
     for tid in result["referenced_track_ids"]:
         row = tracks[tid]

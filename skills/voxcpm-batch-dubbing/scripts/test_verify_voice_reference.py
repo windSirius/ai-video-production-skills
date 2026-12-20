@@ -29,6 +29,45 @@ class VoicePreflightTest(unittest.TestCase):
     def write(self,name,value):
         p=self.root/name; p.write_text(json.dumps(value) if isinstance(value,dict) else value); return p
 
+    def test_opening_choice_is_the_original_audio(self):
+        from generate_ane import generation_plan, reviewed_opening
+        self.source_data['texts'] = ['开场', '背景', '分析']
+        self.write('source.json', self.source_data)
+        self.smoke_data['source_manifest'] = binding(self.source)
+        clip = self.write('001.wav', 'fixture D')
+        self.smoke_data['sample_audio'] = binding(clip)
+        self.write('smoke.json', self.smoke_data)
+        for attempt in range(1, 5):
+            self.assertEqual(generation_plan(self.source_data, 'reference', attempt),
+                             [('开场', 1, attempt)])
+        with self.assertRaises(ValueError):
+            generation_plan(self.source_data, 'bulk', 3)
+        with self.assertRaises(ValueError):
+            generation_plan({'texts':'非法单个字符串'}, 'bulk')
+        check = verify(self.source, self.rule, 'bulk', self.smoke)
+        self.assertTrue(check['passed'])
+        runtime = self.write('runtime.json', {})
+        report = self.write('generation.json', {
+            'preflight': verify(self.source, self.rule), 'runtime': binding(runtime),
+            'status':'generated_awaiting_qa', 'samples':[
+                {'block_index':1,'attempt_index':4,'text':'开场','audio':binding(clip)}]})
+        plan = generation_plan(self.source_data, 'bulk')
+        row = reviewed_opening(report, check, plan, runtime)
+        self.assertEqual(row['audio'], binding(clip))
+        self.assertEqual(row['attempt_index'], 4)
+        clip.write_text('fixture B')
+        with self.assertRaises(ValueError):
+            reviewed_opening(report, check, plan, runtime)
+
+    def test_independent_rule_is_verified_before_model_import(self):
+        import generate_ane
+        self.write('rule.json', {'schema':'creator_fixed_voice_reference_v1',
+                               'sha256':binding(self.audio)['sha256'],'transcript':'reference transcript'})
+        with patch('sys.argv', ['generate_ane', '--rule', str(self.rule), '--runtime', 'unused',
+                                '--output-dir','unused', '--source-manifest',str(self.source)]):
+            with self.assertRaisesRegex(ValueError, 'reference_rule_sha256'):
+                generate_ane.main()
+
     def test_reference_only_remains_compatible_but_bulk_needs_sample(self):
         self.assertTrue(verify(self.source,self.rule)['passed'])
         self.assertFalse(verify(self.source,self.rule,'bulk')['passed'])

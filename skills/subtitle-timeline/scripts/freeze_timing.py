@@ -13,6 +13,7 @@ from pathlib import Path
 
 from audit_srt import release_status, validate_script_manifest
 from srt_utils import parse_srt, sha256
+from user_timing_lock import bound_check
 
 
 def load_object(path: Path) -> dict:
@@ -69,6 +70,18 @@ def verify_release(audio: dict, voice: dict, master: Path, canonical: Path) -> N
 
 def freeze(args: argparse.Namespace) -> tuple[dict, dict, dict]:
     audit = load_object(args.audit)
+    audit_lock = audit.get("user_timing_check")
+    explicit_lock = getattr(args, "timing_lock", None)
+    if audit_lock:
+        audited_path = Path(audit_lock["timing_lock_path"])
+        if explicit_lock and explicit_lock.resolve() != audited_path.resolve():
+            raise ValueError("freeze timing lock differs from the audited lock")
+        explicit_lock = audited_path
+        if sha256(audited_path) != audit_lock["timing_lock_sha256"]:
+            raise ValueError("audited user timing lock changed")
+    timing_check = bound_check(args.srt, explicit_lock)
+    if timing_check and timing_check["status"] != "pass":
+        raise ValueError("SRT differs from the user-frozen timing baseline")
     script = load_object(args.script_manifest)
     audio = load_object(args.audio_manifest)
     voice = load_object(args.voice_release)
@@ -141,11 +154,13 @@ def freeze(args: argparse.Namespace) -> tuple[dict, dict, dict]:
         "fps_den": args.fps_den,
         "frame_rounding_policy": args.rounding,
         "cue_count": len(cue_rows),
+        "user_timing_check": timing_check,
         "cues": cue_rows,
     }
     contract = {
         "schema_version": "timing_contract_v1",
         "status": "frozen",
+        "user_timing_check": timing_check,
         "audio_master_path": str(master.resolve()),
         "audio_master_sha256": sha256(master),
         "canonical_sha256": sha256(args.canonical),
@@ -166,6 +181,7 @@ def freeze(args: argparse.Namespace) -> tuple[dict, dict, dict]:
     }
     return contract, cues, {
         "schema_version": "final_srt_manifest_v1",
+        "user_timing_check": timing_check,
         "state": "final_frozen",
         "downstream_allowed": True,
         "srt_path": str(args.srt.resolve()),
@@ -188,6 +204,7 @@ def freeze(args: argparse.Namespace) -> tuple[dict, dict, dict]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--srt", type=Path, required=True)
+    parser.add_argument("--timing-lock", type=Path)
     parser.add_argument("--canonical", type=Path, required=True)
     parser.add_argument("--script-manifest", type=Path, required=True)
     parser.add_argument("--audit", type=Path, required=True)

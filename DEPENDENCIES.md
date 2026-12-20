@@ -28,7 +28,7 @@ python -m pip check
 python tools/doctor.py --dev
 ```
 
-证据卡工具只新增 Pillow 用途，字体 cmap 检查使用标准库；曲库索引使用 FFprobe，未增加 Python 依赖。文悦新青年体 J W8 需用户自行准备，仓库只保存字体身份与 SHA，不分发字体或参考配音。E 参数配置不捆绑 VoxCPM2 模型，也不代表所有设备都支持该推理配置。
+证据卡工具只新增 Pillow 用途，字体 cmap 检查使用标准库；曲库索引使用 FFprobe，未增加 Python 依赖。文悦新青年体 J W8 需用户自行准备，仓库只保存字体身份与 SHA，不分发字体或参考配音。新作者按个人配置指定可用字体，历史 E 配置继续保留。
 
 ## 系统工具
 
@@ -45,6 +45,9 @@ macOS 已安装 Homebrew 时可用 `brew install ffmpeg`。Ubuntu/Debian 使用 
 
 | 能力 | 如何准备 | 仓库提供什么 |
 | --- | --- | --- |
+| Apple Silicon 本地配音 | 独立环境准备 `voxcpmane2==0.1.2`、numpy、soundfile、tokenizers、模型与校验过的本地分词器 | [ANE 调用](skills/voxcpm-batch-dubbing/references/ane-runtime.md)、试配及复用，基础安装不下载模型 |
+| 离线字幕页 | 浏览器可直接播放的本地音频、SRT、标准库 Python | 可搜索复听，嵌入音频时文件包含完整声音 |
+| 动态原文对读 | 按选用方式准备 HyperFrames + GSAP、Remotion/React 或 AE | [动效契约](skills/zhangyanfa-track-design/references/dynamic-evidence-component.md)和演示源码，未随包附带第三方应用 |
 | VoxCPM/VoxCPM2 配音 | 按 [OpenBMB/VoxCPM](https://github.com/OpenBMB/VoxCPM) 准备独立服务与模型，记录服务/模型版本；可复用用户已有的本地 Gradio/API | 分块、固定参考检查、字面审计、音频 QA 与发布状态；不捆绑推理引擎 |
 | SenseVoice 转写 | 按 [FunASR](https://github.com/modelscope/FunASR) 配置独立环境，预先准备本地模型，通过 `--model` 显式传入 | 批量转写适配器；基础安装和测试不会加载模型 |
 | 原片下载 | 按来源使用现有下载器、连接器或平台允许的方式，先查素材库并记录来源 | 来源/镜头/P0 覆盖检查；没有一个随仓库安装的通用视频下载服务 |

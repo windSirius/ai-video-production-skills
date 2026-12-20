@@ -212,7 +212,11 @@ def main(lock_fd: int | None = None) -> int:
     args = parser.parse_args()
     config = json.loads(args.plan.read_text(encoding="utf-8"))
     scratch = Path(str(config.get("scratch_root", ""))).expanduser().resolve()
-    if "Mobile Documents/com~apple~CloudDocs" in str(scratch):
+    cloud_override = config.get('user_frozen_cloud_workspace', {})
+    cloud_authorized = (cloud_override.get('explicit_user_instruction') is True
+                        and bool(cloud_override.get('instruction_source'))
+                        and Path(str(cloud_override.get('resolved_cache_root', ''))).expanduser().resolve() == scratch)
+    if "Mobile Documents/com~apple~CloudDocs" in str(scratch) and not cloud_authorized:
         raise SystemExit("scratch_root must be local and outside iCloud Drive")
     scratch.mkdir(parents=True, exist_ok=True)
     receipts = Path(str(config.get("receipts_dir", scratch / "receipts"))).expanduser().resolve()

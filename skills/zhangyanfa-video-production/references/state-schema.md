@@ -63,10 +63,12 @@ python3 scripts/workflow.py init --root PROJECT_ROOT --episode-key GI71_EP004 \
   --title TITLE --theme THEME --width 2560 --height 1440 --fps 60 \
   --target-duration-min-seconds 540 --target-duration-max-seconds 660 \
   --cut-policy per_caption_refresh --tracks A,B,C,BGM \
-  --b-output-mode green --c-output-mode green --assembly-tool jianying
+  --b-output-mode alpha --c-output-mode alpha --delivery-mode independent_tracks
 ```
 
-目标时长参数可省略；如提供，最短与最长秒数必须同时提供。精确十分钟应显式写成`600/600`，总控不会自行发明容差。
+`--assembly-tool` 可省略：独立交付记为 `none`，明确要求合并交付时默认 `ffmpeg`；`jianying` / `hyperframes` 保留为用户指定或历史兼容选项。交付内容以[默认交付政策](submission-contracts-v2.md#默认交付政策2026-10-24-起唯一维护位置)为准。
+
+目标时长参数可省略；如提供，最短与最长秒数必须同时提供。精确十分钟应显式写成`600/600`，总控不会自行发明容差。B/C 输出参数省略时默认为 `alpha`；显式 `green` 只用于本次用户指定或兼容旧规格，不能覆盖既有冻结工程。
 
 查询：
 

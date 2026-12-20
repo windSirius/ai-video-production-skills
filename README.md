@@ -2,22 +2,22 @@
 
 [![Validate skills](https://github.com/windSirius/ai-video-production-skills/actions/workflows/validate-skills.yml/badge.svg)](https://github.com/windSirius/ai-video-production-skills/actions/workflows/validate-skills.yml)
 
-可复用的游戏剧情视频制作 Skill：从研究与口播稿，到固定声线配音、字幕、逐句 A/B/C 配画、BGM、2K60 分轨、六稿封面和交付封存。总控记录实际文件、SHA-256、展示和审批，专用模块分别实现各阶段。
+可复用的游戏剧情视频制作 Skill：从研究与口播稿，到固定声线配音、字幕、按叙事或逐句配画、BGM、2K60 分轨、六稿封面和交付封存。总控记录实际文件、SHA-256、展示和审批，专用模块分别实现各阶段。
 
 这是供代理使用的工作流、检查器与模板集合。配音引擎、模型、原片、音乐、图像生成服务、HyperFrames 和剪映需按阶段另行准备；克隆仓库不会自动安装这些生产环境。
 
-[安装与首次运行](INSTALL.md) · [依赖与平台支持](DEPENDENCIES.md) · [更新记录](CHANGELOG.md) · [开发约定](CONTRIBUTING.md)
+**[新创作者从这里开始](START_HERE.md)** · [制作实操与常见返修](PLAYBOOK.md) · [安装与更新](INSTALL.md) · [依赖与平台支持](DEPENDENCIES.md) · [更新记录](CHANGELOG.md) · [开发约定](CONTRIBUTING.md)
 
 ## 当前生产模块
 
 ```text
 skills/
 ├── zhangyanfa-video-production/  # 十三阶段总控、产物审批、失效传播、统一工作目录
-├── game-lore-script/             # 证据链、反证、作者语言和冻结口播稿
+├── game-lore-script/             # 循环考据、人物叙事、反欧化审读与口播冻结
 ├── game-footage-ingest-index/    # 下载验证、来源登记、OCR/ASR、镜头与人物索引
-├── voxcpm-batch-dubbing/         # 固定声线、开头试配、分段生成与母带释放
-├── subtitle-timeline/            # 用户最终时间轴、语义断句、整数帧契约
-├── zhangyanfa-track-design/      # A/B/C 逐字幕配画、固定审核 UI、全片复用检查
+├── voxcpm-batch-dubbing/         # 授权声线、四版开头复用、分段生成和局部重配
+├── subtitle-timeline/            # 语义断句、离线复听页、时间锁和整数帧契约
+├── zhangyanfa-track-design/      # 选镜、原文对读、动效、固定审核 UI、回扣核算
 ├── zhangyanfa-score-and-mix/     # 曲库索引、跨期去重、候选与全长混音
 ├── zhangyanfa-track-renderer/    # 720p 审片、单工 2K60 渲染、断点恢复和 QA
 └── zhangyanfa-cover-production/ # 六个不同封面方案及选定后的多画幅制作
@@ -41,8 +41,8 @@ python3 skills/zhangyanfa-video-production/scripts/workflow.py status --root PRO
 - 狐久声线核对固定参考音频 SHA 和准确参考文字；批量配音前核验真实开头试配，母带仍需完整人工试听。
 - 所有轨道读取同一份最终字幕和帧时钟；删段决定统一传播，未变化的产物保留已有批准。
 - 使用固定 `review-ui-v1` 审核框架，按版本隔离候选和选择；开头用具有叙事关系的不同 CG 镜头，全片按实际镜头和源区间检查复用。
-- 狐久默认交付独立 A/B/C、独立旁白和 BGM，A 不烧入口播字幕；整合片按实际交付要求生成。
-- 正式渲染使用共享工作锁、非 iCloud 缓存、可验证的恢复收据和增量检查；生成不代表审批通过。
+- 新项目默认启用 A、B、BGM，独立交付旁白和字幕，A 不烧字幕。可另外要求透明字幕 MOV，历史 C 额外解释层按项目启用。
+- 正式渲染使用共享工作锁、项目声明的缓存及可验证的恢复记录。云端缓存需在初始化时明确选择。
 - 封面先制作六个不同方案，选定后分别完成 16:9、4:3、3:4；封存不自动删除缓存或云端文件。
 
 准确的阶段门禁见 [总控 Skill](skills/zhangyanfa-video-production/SKILL.md)、[v2 提交契约](skills/zhangyanfa-video-production/references/submission-contracts-v2.md) 和 [统一工作目录](skills/zhangyanfa-video-production/references/workspace-layout.md)。
@@ -76,17 +76,15 @@ python tools/install_skills.py --apply
 
 BGM 按冻结的 `source_mode` 审查：本地音乐库模式核对配置后的音乐根目录，明确授权的生成配乐模式核对生成来源；两者都须经试听、选定和最终混音检查。
 
-BGM 候选先盘点原有曲库的实际评估覆盖，再补有关的新曲；索引文件不等于听过，未用过的旧收藏也属于新的候选选择。按作品身份合并转码、裁切和去旋律版本，分别记录历期展示与最终选择。新候选默认从 12 首作品中形成四套方向，检查近三期复用与配器差异；提交前复核实际试听源曲 SHA。题材需要的主题回归可说明理由，不追溯改变旧项目的审批。见 [曲库与去重规则](skills/zhangyanfa-score-and-mix/references/library-and-diversity.md)。
+BGM 候选先盘点原有曲库的实际评估覆盖，再补有关的新曲；索引文件不等于听过，未用过的旧收藏也属于新的候选选择。按作品身份合并转码、裁切和去旋律版本，分别记录历期展示与最终选择。按本期需要从已核曲库中编排四套试听，检查近三期复用与配器差异。扩充曲库时再参考旧的 12 首短名单。提交前复核实际试听源曲 SHA。题材需要的主题回归可说明理由，不追溯改变旧项目的审批。见 [曲库与去重规则](skills/zhangyanfa-score-and-mix/references/library-and-diversity.md)。
 
-## 本轮迭代：写作、配音和视觉复用
+## 本轮更新
 
-- **口播写作**：先核对标题、钩子和结尾的承诺，再检查因果与人物心理；补足段内承接，避免重复解释和“分量”等空泛评价。推断类正文连续推进，研究中的反证与缺口保留在非口播材料，必要限定集中收束。见 [写作模块](skills/game-lore-script/SKILL.md)。
-- **配音**：狐久采用已选 E 配置作为起点（VoxCPM2、10 步、CFG 2.0），绑定参数、种子策略及原固定参考；试配参数通过不替代新文本的开头试听和完整母带审批。见 [质量调校](skills/voxcpm-batch-dubbing/references/quality-tuning.md)。
-- **配画与证据卡**：查库及指定来源后仍缺直接画面时，按已有授权由 B 轨的可靠原文承接；A 保持相关游戏画面。B/C 使用简体新青年体、固定尺寸及可追溯来源，字体需自行准备。见 [缺画面回退](skills/game-footage-ingest-index/references/foxjiu-missing-footage-fallback.md)与[证据卡模板](skills/zhangyanfa-track-design/references/foxjiu-evidence-card-style.md)。
-- **封面**：默认 P2 撕页考据手账，使用官方主体与本地排字；六稿选定后分别重排 4:3、3:4，绑定已展示文件审批。见 [书页封面规范](skills/zhangyanfa-cover-production/references/foxjiu-cover-typography.md)。
-- **存储与执行**：显式云端存储请求可通过 `workflow.py init --cloud-cache-user-quote` 绑定本项目及实际根目录；断链、素材/缓存分离、旧权威与渲染资源检查继续生效。修复重任务取消时重复等待子进程的死锁，以及倒序使用不重叠原片段时的重叠误报。
-
-这些偏好约束后续创作，不回写旧项目的冻结契约、审批或媒体。
+- [独立创作者配置](START_HERE.md)让新项目使用自己的授权声音、片尾口播、字体和背板。固定系列的参考规则和历史审批保持独立。
+- [考据](skills/game-lore-script/references/research-loop.md)从人物行动和原文往返核对现实原型。[配音](skills/voxcpm-batch-dubbing/references/narration-review.md)支持比选四份真实首段及原样复用，保留历史 E 参数。字幕页支持离线搜索与逐句复听。
+- [按需补源](skills/game-footage-ingest-index/references/demand-driven-production.md)直接接续选镜，分别检查连续镜头和跨段回扣。[原文对读](skills/zhangyanfa-track-design/references/overlay-checks.md)加入逐句聚焦、头像居中、缺字回退、描边和透明帧检查。
+- [配乐](skills/zhangyanfa-score-and-mix/references/opening-preferences.md)从创作者自己的曲库和听感反馈迭代。[六稿封面](skills/zhangyanfa-cover-production/SKILL.md)按本期品牌和点击承诺设计，选中后分别重排横竖画幅。
+- 历史审批与当前进度分开核验。项目路径和缓存以本期冻结记录为准，保留原有审核页与旧工程兼容入口。
 
 ## 开发与验证
 
@@ -96,7 +94,7 @@ BGM 候选先盘点原有曲库的实际评估覆盖，再补有关的新曲；�
 python -m pip install -r requirements-dev.txt
 python tools/check.py
 
-# macOS：额外验证四份原生 Swift/Vision 辅助脚本。
+# macOS：额外验证所有原生 Swift/Vision 辅助脚本。
 python tools/check.py --swift
 ```
 

@@ -16,8 +16,10 @@ python3 scripts/workflow.py status --root PROJECT_ROOT
 ```
 
 - 已有 `CURRENT.json`：从它指向的当前阶段继续。
-- 没有状态文件：从用户要求和既定偏好确定标题、主题、交付规格、剪镜规则、启用轨道、B/C 输出方式和整合工具后运行 `init`；已有答案不重复询问。目标时长只冻结用户给出的范围。默认完整复制 [house_style.v2.json](assets/house_style.v2.json) 到 `request_contract.json`，后续只读这份冻结副本。狐久默认交付独立 A/B/C、独立配音与 BGM，A 不烧口播字幕；只有实际要求整合片时使用 `--delivery-mode integrated` 或 `both`。
+- 没有状态文件：从用户要求和既定偏好确定标题、主题、交付规格、剪镜规则、启用轨道、B/C 输出方式和整合工具后运行 `init`；已有答案不重复询问。目标时长只冻结用户给出的范围。默认完整复制 [house_style.v2.json](assets/house_style.v2.json) 到 `request_contract.json`，后续只读这份冻结副本。默认启用 `A,B,BGM`（关键字幕承担解释强调，C 默认关闭），执行[独立分轨交付政策](references/submission-contracts-v2.md#默认交付政策2026-10-24-起唯一维护位置)，无需剪映；只有用户要求合并成片时启用 `integrated` 或 `both`。
 - 旧项目：读取 [legacy-migration.md](references/legacy-migration.md)。不得根据文件名猜测当前版本，不得把旧聊天补写成哈希审批。
+
+独立创作者建新项目时，用 `--house-style` 传本人配置。按本期冻结的 `delivery_spec.fixed_signoff`、声线摘要、授权字体和品牌样式执行。配音预检与实际生成都传该作者对应的 `--rule`，不要套用其他系列的个人口头禅、片尾或声音。旧项目不得用独立配置覆盖原审批。用户所说的“字幕 C 轨”如果指剪辑软件可直接叠加的透明字幕，建项时在配置中打开 [透明字幕独立交付](references/submission-contracts-v2.md#选配透明字幕-mov)，保留 SRT，勿重复启用额外 C 解释层。
 
 状态文件、阶段收据和命令参数见 [state-schema.md](references/state-schema.md)。
 
@@ -52,6 +54,17 @@ python3 scripts/workflow.py status --root PROJECT_ROOT
 完整依赖、阶段门禁和失效图见 [workflow-contract.md](references/workflow-contract.md)。
 
 ## 工作规则
+
+### 后续狐久项目的固定制作要求（2026-10-14）
+
+- **B/C 默认版式**：新制作采用[简化证据与居中解释规范](../zhangyanfa-track-design/references/foxjiu-evidence-card-style.md)，B 用证据图片＋红框＋必要短说明；关键字幕原句居中并标红，替代独立 C，禁止上下重复字幕，不加附属小字。初始化随 house style 冻结样式引用，旧项目的冻结版式不自动替换。
+- **透明分轨**：新项目 B 默认 `alpha`、C 默认 `disabled`；历史或明确启用 C 时才用 `alpha`；交付真实透明独立轨，按[透明交付规则](../zhangyanfa-track-renderer/references/alpha-delivery.md)核对编码、alpha 与实际叠加。不把旧绿幕参数照搬进新计划，不以黑底/棋盘格烘焙视频冒充透明。
+- **多曲配乐**：每个 BGM 选项是一整套按章节推进的多曲编排，默认 3–5 首不同作品、至少两处换曲，全部曲目及切换先展示再选。新发现计划采用 `bgm_discovery_v2` 并通过配乐模块的章节检查；选定后制作同一编排的全长母带，不退回单曲循环。
+- **首次送审前的语言检查**：稿件必须执行[反欧化逐句改写](../game-lore-script/references/traditional-chinese.md#反欧化逐句改写与首次送审)，保留实际改句记录并复核上下文。不能把用户再次提出“优化措词”当成常规制作步骤。
+
+这些要求约束新制作与后续返修，不改写已封存项目的文件、SHA 或审批。用户本次明确指定不同交付或编排时按其要求登记，不自行用“兼容性”“主曲合适”取消上述要求。
+
+第七、八步按[按本期需求补源](../game-footage-ingest-index/references/demand-driven-production.md)共用选镜草案与需求队列，提前处理开头、关键原文和稀缺镜头；容量证书是当前草案的派生检查，不另造一套仅凑时长的分配。保存实际工具/分项耗时，不以多轮进度报告代替完成已授权工作。该改进不改已冻结切镜、配音、字幕或审批要求。
 
 每个模块开始前读取当前 `authority_bundle.json`。模块完成后生成实际文件和一份可注册产物；总控重新计算文件 SHA-256，不接受模块自报哈希。
 
@@ -96,6 +109,8 @@ python3 scripts/workflow.py advance --root PROJECT_ROOT
 
 每期只有一份当前脚本、一份独立口播母带和一份最终 SRT。它们只记录在 `authority_bundle.json`。
 
+狐久的字幕默认以用户交来的“初版字幕”定轴：先由 `subtitle-timeline` 保存独立 `user_timing_lock.json`，再只修字幕词面。时间锁不冒充最终字幕或配音发布审批。后续最终 SRT、A/B/C、BGM、审核代理与渲染均须继承该锁并校验所有 cue 时间，不能只比较总时长；文件名“最终版”不自动替换时间权威。只有用户明确改用新版时间或删段才建立有原话、旧锁引用的新时间锁。执行方法见 [初版字幕时间轴锁定](../subtitle-timeline/references/authority.md#初版字幕时间轴锁定)。
+
 `CURRENT.json` 只指出当前阶段及请求契约、权威、审批账和交付清单的位置，不保存第二套产物详情。当前下游文件只记录在 `deliverables.json`。人工决定只追加到 `approvals/approval_ledger.jsonl`。
 
 脚本、口播、字幕或其他上游文件发生变化时，先运行 `invalidate`，再注册新版。不得直接覆盖已批准文件后继续生产：
@@ -115,7 +130,7 @@ python3 scripts/workflow.py invalidate --root PROJECT_ROOT \
 
 - 研究、论证、传统中文和口播稿：`game-lore-script`
 - 素材获取、OCR/ASR 和镜头库：`game-footage-ingest-index`
-- 配音生成与母带：`voxcpm-batch-dubbing`；狐久声线必须遵守该模块的「固定声线参考」及启动校验，不得自行从往期母带挑选参考。
+- 配音生成与母带：`voxcpm-batch-dubbing`；狐久声线必须遵守该模块的「固定声线参考」及启动校验，不得自行从往期母带挑选参考。完整配音整合后必须执行该模块的[停顿检查与修复](../voxcpm-batch-dubbing/references/pause-repair.md)，再做最终QA、整篇试听与字幕交接；拼接完成不等于此步完成。
 - 最终字幕与整数帧时钟：`subtitle-timeline`
 - A/B/C 设计、逐字幕选片和身份核验：`zhangyanfa-track-design`
 - BGM 候选、避让和混音：`zhangyanfa-score-and-mix`

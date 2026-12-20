@@ -6,15 +6,25 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import importlib.util
 import re
 from pathlib import Path
 
 from srt_utils import normalized_lexical, parse_srt, sha256, visible_chars
+from user_timing_lock import bound_check
 
 
 PUNCT_ONLY_RE = re.compile(r"^[\s，。！？；：、,.!?;:…—\-~～·「」『』“”‘’《》〈〉（）()【】\[\]]+$")
 QUOTE_PAIRS = (("「", "」"), ("『", "』"), ("“", "”"), ("‘", "’"), ("《", "》"), ("〈", "〉"))
 REQUIRED_MACHINE_CHECKS = ("lexical", "signal", "joins", "pronunciation", "full_decode")
+
+
+def voice_release_validator():
+    path = Path(__file__).resolve().parents[2] / "voxcpm-batch-dubbing/scripts/audio_release_state.py"
+    spec = importlib.util.spec_from_file_location("subtitle_audio_release_validator", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def load_object(path: Path) -> dict:
@@ -56,7 +66,7 @@ def release_status(audio: dict, voice: dict | None, canonical: Path, master_path
     if actual_master_sha is None or audio.get("master_sha256") != actual_master_sha:
         errors.append("audio manifest does not bind the actual master")
     checks = audio.get("machine_checks")
-    if not isinstance(checks, dict) or any(str(checks.get(name, "")).lower() != "pass" for name in REQUIRED_MACHINE_CHECKS):
+    if not isinstance(checks, dict) or any(str(checks.get(name, "")).lower() != "pass" and not (name in {"lexical", "pronunciation"} and checks.get(name) == "human_adjudicated") for name in REQUIRED_MACHINE_CHECKS):
         errors.append("audio manifest lacks complete passing machine checks")
     machine_qa_path = Path(str(audio.get("machine_qa_path", ""))).expanduser()
     if not machine_qa_path.is_file() or audio.get("machine_qa_sha256") != sha256(machine_qa_path):
@@ -70,9 +80,11 @@ def release_status(audio: dict, voice: dict | None, canonical: Path, master_path
                 or machine_qa.get("canonical_sha256") != canonical_sha
                 or machine_qa.get("master_sha256") != actual_master_sha
                 or not isinstance(qa_checks, dict)
-                or any(str(qa_checks.get(name, "")).lower() != "pass" for name in REQUIRED_MACHINE_CHECKS)
+                or qa_checks != checks
             ):
                 errors.append("bound machine QA is incomplete or mismatched")
+            validator = voice_release_validator()
+            validator.validate_machine_qa(canonical, master_path, machine_qa_path)
         except (OSError, ValueError, json.JSONDecodeError):
             errors.append("bound machine QA cannot be validated")
     probe = audio.get("audio_probe")
@@ -84,8 +96,8 @@ def release_status(audio: dict, voice: dict | None, canonical: Path, master_path
         audition = {}
     if (
         audition.get("status") != "approved"
-        or audition.get("full_speed_1x_audition") is not True
-        or audition.get("complete_master_audition") is not True
+        or (audition.get("approval_basis") != "approved_components_pcm_exact" and (audition.get("full_speed_1x_audition") is not True
+        or audition.get("complete_master_audition") is not True))
         or audition.get("approved_master_sha256") != actual_master_sha
     ):
         errors.append("audio manifest lacks complete bound 1x human approval")
@@ -93,6 +105,11 @@ def release_status(audio: dict, voice: dict | None, canonical: Path, master_path
     audition_sha = str(audition.get("receipt_sha256", ""))
     if not audition_path.is_file() or audition_sha != sha256(audition_path):
         errors.append("audio human audition receipt path/SHA is invalid")
+    elif released:
+        try:
+            voice_release_validator().validate_audition_receipt(audition_path, master_path, canonical_sha)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            errors.append("audio human audition receipt validation failed: " + str(exc))
     if voice is None or voice.get("status") != "approved" or voice.get("release_ready") is not True:
         errors.append("voice release receipt is missing or not approved")
     else:
@@ -102,7 +119,9 @@ def release_status(audio: dict, voice: dict | None, canonical: Path, master_path
             errors.append("voice release SHA does not match audio master SHA")
         if voice.get("canonical_sha256") != canonical_sha:
             errors.append("voice release canonical SHA does not match")
-        if voice.get("full_speed_1x_audition") is not True or voice.get("complete_master_audition") is not True:
+        if voice.get("approval_basis") != audition.get("approval_basis"):
+            errors.append("voice release approval basis differs from audio receipt")
+        if voice.get("approval_basis") != "approved_components_pcm_exact" and (voice.get("full_speed_1x_audition") is not True or voice.get("complete_master_audition") is not True):
             errors.append("voice release lacks complete 1x audition confirmation")
         if voice.get("audition_receipt_sha256") != audition_sha:
             errors.append("voice release does not bind the audio audition receipt")
@@ -121,6 +140,30 @@ def forbidden_terminal(text: str, style: dict) -> str | None:
     return candidate[-1] if candidate and candidate[-1] in forbidden else None
 
 
+def approved_numeric_display(text: str, style: dict, srt: Path) -> str:
+    """Compare user-approved digit typography without changing the SRT/audio."""
+    rule = style.get("approved_numeric_display")
+    if not rule:
+        return text
+    if rule.get("srt_sha256") != sha256(srt):
+        raise ValueError("numeric display approval does not bind this SRT")
+    receipt_path = Path(rule["approval_path"])
+    if sha256(receipt_path) != rule.get("approval_sha256"):
+        raise ValueError("numeric display approval receipt changed")
+    receipt = load_object(receipt_path)
+    if receipt.get("srt", {}).get("sha256") != sha256(srt) or receipt.get("subtitle_text_user_approved") is not True:
+        raise ValueError("numeric display receipt is not an approval of this SRT")
+    digits = str.maketrans("零〇一二三四五六七八九点", "00123456789.")
+    for item in rule.get("substitutions", []):
+        spoken, display = item["spoken"], item["display"]
+        if not re.fullmatch(r"[零〇一二三四五六七八九点]+", spoken) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", display) or spoken.translate(digits) != display:
+            raise ValueError("display equivalence is restricted to identical digit values")
+        if text.count(display) != item.get("occurrences"):
+            raise ValueError("numeric display occurrence count differs from approval")
+        text = text.replace(display, spoken)
+    return text
+
+
 def audit(args: argparse.Namespace) -> dict:
     captions = parse_srt(args.srt)
     canonical_text = args.canonical.read_text(encoding="utf-8-sig")
@@ -128,7 +171,7 @@ def audit(args: argparse.Namespace) -> dict:
     audio = load_object(args.audio_manifest)
     voice = load_object(args.voice_release) if args.voice_release else None
     style = load_object(args.style)
-    actual_srt = normalized_lexical("".join(caption.text for caption in captions))
+    actual_srt = normalized_lexical(approved_numeric_display("".join(caption.text for caption in captions), style, args.srt))
     actual_canonical = normalized_lexical(canonical_text)
     script_errors = validate_script_manifest(script, args.canonical)
 
@@ -136,6 +179,9 @@ def audit(args: argparse.Namespace) -> dict:
     release_ok, release_errors = release_status(audio, voice, args.canonical, master_path)
 
     failures: dict[str, object] = {}
+    timing_check = bound_check(args.srt, getattr(args, "timing_lock", None))
+    if timing_check and timing_check["status"] != "pass":
+        failures["user_timing_drift"] = timing_check["changed_cues"]
     if script_errors:
         failures["script_manifest"] = script_errors
     if actual_srt != actual_canonical:
@@ -236,6 +282,7 @@ def audit(args: argparse.Namespace) -> dict:
         "last_end_ms": captions[-1].end_ms if captions else 0,
         "audio_released": release_ok,
         "raw_srt_match": raw_match,
+        "user_timing_check": timing_check,
         "failures": failures,
         "warnings": warnings,
     }
@@ -249,6 +296,7 @@ def main() -> int:
     parser.add_argument("--audio-manifest", type=Path, required=True)
     parser.add_argument("--voice-release", type=Path)
     parser.add_argument("--raw-srt", type=Path)
+    parser.add_argument("--timing-lock", type=Path, help="Required when the user timing lock is not next to the SRT")
     parser.add_argument("--style", type=Path, required=True)
     parser.add_argument("--requested-state", choices=("provisional", "candidate_final"), required=True)
     parser.add_argument("--output", type=Path, required=True)

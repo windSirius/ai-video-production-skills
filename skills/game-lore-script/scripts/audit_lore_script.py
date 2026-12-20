@@ -363,6 +363,28 @@ def resolve_review_path(review_path: Path, value: object, manuscript: Path) -> P
     return candidates[0].resolve()
 
 
+def validate_master_readthrough(evidence: object, manuscript: Path) -> None:
+    """Accept a real, complete audition of this exact script, without claiming the editor spoke it."""
+    import importlib.util
+    module_path = Path(__file__).resolve().parents[2] / "voxcpm-batch-dubbing/scripts/audio_release_state.py"
+    spec = importlib.util.spec_from_file_location("script_readthrough_audio_validator", module_path)
+    validator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator)
+    _, receipt = validator.checked_json_ref(evidence)
+    if receipt.get("schema") != "full_master_readthrough_v1":
+        raise ValueError("full master readthrough schema is invalid")
+    if receipt.get("manuscript_sha256") != sha256_file(manuscript):
+        raise ValueError("readthrough does not bind the manuscript")
+    _, manifest = validator.checked_json_ref(receipt.get("audio_manifest"))
+    if manifest.get("state") != "released" or validator.validate(manifest)["status"] != "pass":
+        raise ValueError("readthrough audio is not actually released")
+    canonical = Path(manifest["canonical_path"])
+    if normalize(spoken_body(manuscript.read_text(encoding="utf-8"))) != normalize(spoken_body(canonical.read_text(encoding="utf-8"))):
+        raise ValueError("readthrough canonical differs from manuscript")
+    if receipt.get("review_basis") != "user_complete_master_audition" or not receipt.get("notes"):
+        raise ValueError("readthrough requires an explicit actual-audition review basis")
+
+
 def validate_traditional_chinese_review(
     review_path: Path | None,
     manuscript: Path,
@@ -419,7 +441,12 @@ def validate_traditional_chinese_review(
     if review.get("full_paragraph_transition_reviewed") is not True:
         failures.append("traditional_chinese_review.full_paragraph_transition_reviewed")
     if review.get("full_speed_1x_read") is not True:
-        failures.append("traditional_chinese_review.full_speed_1x_read")
+        try:
+            validate_master_readthrough(review.get("readaloud_evidence"), manuscript)
+        except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+            failures.append("traditional_chinese_review.full_speed_1x_read")
+            if review.get("readaloud_evidence"):
+                failures.append("traditional_chinese_review.readaloud_evidence: " + str(exc))
     if review.get("sentence_count") != diagnostic["sentence_count"]:
         failures.append("traditional_chinese_review.sentence_count")
     if review.get("paragraph_count") != diagnostic["paragraph_count"]:
@@ -579,8 +606,9 @@ def audit(
     if not hook_paragraphs:
         body_narration = "\n".join(narration_paragraphs)
     findings = {name: len(re.findall(pattern, narration_only)) for name, pattern in EURO_PATTERNS.items()}
-    findings["钩子第二人称"] = len(re.findall(r"你(?:们)?", hook_narration))
-    findings["正文第二人称"] = len(re.findall(r"你(?:们)?", body_narration))
+    # Quoted work titles name an external work; they do not address viewers.
+    findings["钩子第二人称"] = len(re.findall(r"你(?:们)?", re.sub(r"《[^》]*》", "", hook_narration)))
+    findings["正文第二人称"] = len(re.findall(r"你(?:们)?", re.sub(r"《[^》]*》", "", body_narration)))
     findings["叙述层你"] = findings["钩子第二人称"] + findings["正文第二人称"]
     findings["东西"] = len(re.findall(r"东西", narration_only))
     non_quote_lines = [line for line in lines if not line.startswith(("「", "『", "“"))]

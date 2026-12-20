@@ -10,7 +10,8 @@
     "source_audio_default": "mute",
     "transition_default": "hard_cut",
     "crop_variant_counts_as_refresh": false,
-    "a_text_cards_allowed": false
+    "a_text_cards_allowed": false,
+    "first_submission_language_review": "traditional_chinese_sentence_rewrite"
   },
   "hook": {
     "default_mode": "cg_pv_0_10",
@@ -35,14 +36,29 @@
   "tracks": {
     "a_role": "narrative_continuity",
     "b_role": "evidence_and_explanation",
-    "c_role": "sparse_symbolic_continuity",
-    "c_is_optional": true
+    "c_role": "legacy_optional_explanation",
+    "c_is_optional": true,
+    "bc_output_mode_default": "alpha",
+    "bc_alpha_codec_preference": "prores_4444_mov",
+    "bc_editor_alpha_import_check_required": true,
+    "bc_visual_style": "foxjiu-evidence-overlay-v3",
+    "enabled_default": [
+      "A",
+      "B",
+      "BGM"
+    ],
+    "c_enabled_default": false
   },
   "evidence_card": {
-    "short_title_count": 1,
+    "style_profile": "zhangyanfa-track-design/assets/foxjiu-evidence-overlay-v3.json",
+    "outer_card": false,
+    "short_title_count": 0,
     "source_or_quote_count": 1,
     "highlight_region_count": 1,
     "production_labels_visible": false,
+    "source_credit": "metadata_only",
+    "hypothesis_badge_visible": false,
+    "uncertainty": "integrated_into_main_sentence",
     "hard_cut_default": true
   },
   "captions": {
@@ -55,7 +71,12 @@
     },
     "position_values_are_starting_defaults": true,
     "ordinary_style": "cyan_white_outline",
-    "structural_emphasis": "whole_clause_red"
+    "structural_emphasis": "center_current_cue_selected_words_red",
+    "single_visible_instance": true,
+    "emphasis_preserves_text_and_clock": true,
+    "emphasis_style_sidecar": "tracks/subtitles/emphasis.json",
+    "emphasis_preset": "center_single_line_smooth_fade_v1",
+    "emphasis_spec": "zhangyanfa-track-design/references/foxjiu-evidence-card-style.md"
   },
   "audio": {
     "source_audio_default_db": "-inf",
@@ -64,7 +85,14 @@
     "bgm_review_candidate_count": 4,
     "final_loudness_reference_lufs": -23.0,
     "final_true_peak_reference_dbfs": -3.8,
-    "measure_only_final_export": true
+    "measure_only_final_export": true,
+    "bgm_arrangement_policy": "multi_composition_v1",
+    "bgm_discovery_schema": "bgm_discovery_v2",
+    "bgm_compositions_per_option_default_range": [
+      3,
+      5
+    ],
+    "bgm_minimum_composition_changes": 2
   },
   "cover": {
     "concept_count_16_9": 6,

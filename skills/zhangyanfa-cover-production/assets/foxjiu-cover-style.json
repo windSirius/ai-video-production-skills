@@ -1,5 +1,5 @@
 {
-  "schema": "foxjiu_cover_style_v3",
+  "schema": "foxjiu_cover_style_v5",
   "scope": "Foxjiu zhangyanfa lore-research covers",
   "visual_direction": "tactile torn-paper research notebook with native game photo and vermilion question label",
   "language": "zh-Hans",
@@ -12,16 +12,7 @@
   },
   "paper_material": {
     "dominant_surface_required": true,
-    "features_choose": [
-      "paper_fibers",
-      "page_edge",
-      "curled_corner",
-      "torn_edge",
-      "binding_gutter",
-      "layered_pages"
-    ],
     "decorative_checkerboard": false,
-    "generated_layer_scope": "blank paper only; original game identity and local typography composed separately",
     "default_features": [
       "paper_fibers",
       "torn_edge",
@@ -33,8 +24,7 @@
     "premise": "#241d1a",
     "central_question": "#b32622",
     "paper": "#e6cc9f",
-    "on_red_label": "#fff0d2",
-    "small_print": "#665142"
+    "on_red_label": "#fff0d2"
   },
   "minimum_title_safe_fraction": 0.035,
   "preview_widths": [
@@ -48,7 +38,9 @@
     "strong title hierarchy and contrast",
     "official subject intact",
     "thumbnail readability",
-    "independent ratio composition"
+    "independent ratio composition",
+    "text layer whitelist: headline, question label, red NewYouth series label only",
+    "fixed backplate file SHA matches packaged manifest; exact bottom layer; no global paper recolor"
   ],
   "font_file_redistribution": false,
   "project_local_profile_snapshot_required": true,
@@ -80,7 +72,8 @@
       ],
       "headline": "two staggered short rows",
       "question_label": "lower left",
-      "reference": "assets/foxjiu-paper-notebook/16_9.png"
+      "reference": "assets/foxjiu-paper-notebook/16_9.png",
+      "backplate": "backplate_16_9.png"
     },
     "4:3": {
       "size": [
@@ -97,7 +90,8 @@
       ],
       "headline": "two staggered rows with more vertical separation",
       "question_label": "lower left",
-      "reference": "assets/foxjiu-paper-notebook/4_3.png"
+      "reference": "assets/foxjiu-paper-notebook/4_3.png",
+      "backplate": "backplate_4_3.png"
     },
     "3:4": {
       "size": [
@@ -114,11 +108,47 @@
       ],
       "headline": "one short horizontal line below photo when readable",
       "question_label": "wide label below headline",
-      "reference": "assets/foxjiu-paper-notebook/3_4.png"
+      "reference": "assets/foxjiu-paper-notebook/3_4.png",
+      "backplate": "backplate_3_4.png"
     }
   },
   "layout_values_are_starting_points": true,
   "per_episode_subject_and_copy_required": true,
   "six_narrative_concepts_still_required": true,
-  "sample_provenance": "assets/foxjiu-paper-notebook/provenance.json"
+  "sample_provenance": "assets/foxjiu-paper-notebook/provenance.json",
+  "text_policy": {
+    "allowed_roles": [
+      "headline",
+      "core_question_label",
+      "series_label"
+    ],
+    "series_label": {
+      "text": "障眼法考据",
+      "position": "upper_left",
+      "font": "文悦新青年体 J W8",
+      "color": "#b32622"
+    },
+    "additional_small_print": false,
+    "forbidden_roles": [
+      "creator_prefix",
+      "game_version",
+      "episode_number",
+      "topic_subtitle",
+      "footer",
+      "image_caption",
+      "explanatory_sentence"
+    ],
+    "old_reference_small_print_is_obsolete": true
+  },
+  "fixed_backplate": {
+    "id": "foxjiu-p2-fixed-v1",
+    "manifest": "assets/foxjiu-fixed-backplate-v1/manifest.json",
+    "mandatory": true,
+    "per_episode_generation_allowed": false,
+    "recolor_crop_mirror_or_texture_replacement_allowed": false,
+    "ratio_variants_frozen": true,
+    "source_sha256": "5dfa1c5be8a1ee4d13af20412c4e77bece808607f9c8198f0095dd85416470f2",
+    "explicit_user_override_required": true,
+    "distribution": "external_authorized_assets"
+  }
 }

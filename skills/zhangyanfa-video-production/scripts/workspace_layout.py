@@ -260,7 +260,7 @@ def sync_storage_portal(catalog,rows,policy=None,project_root=None):
         project=workspace/'01_项目'/root.parent.name/root.name
         delivery=workspace/'05_交付'/key
         for alias,target in [(project,root),(delivery,Path(row['delivery_index']).parent)]:
-            if alias.absolute()==target.absolute():continue
+            if alias.absolute()==target.absolute() or (alias.parent.resolve()==target.parent.resolve() and alias.name==target.name):continue
             alias.parent.mkdir(parents=True,exist_ok=True)
             if alias.exists() or alias.is_symlink():
                 if not alias.is_symlink() or alias.resolve()!=target.resolve():raise ValueError('central portal link conflict: '+str(alias))

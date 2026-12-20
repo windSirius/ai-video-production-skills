@@ -74,7 +74,11 @@ python3 ../voxcpm-batch-dubbing/scripts/verify_voice_reference.py \
 - 总控重新检查输入、固定音频、参考文字、实际试音和对应 SHA，不只相信预检里的 PASS。
 - 最终母带仍必须经过完整 machine QA 和真实用户 1× 完整试听发布链。开头样段审听不冒充最终母带批准。
 
+若本期冻结请求里的 `episode_editorial_override.format` 是“分角色二创小剧场”，可用 `voice_mode=cast_dialogue`。此时 `reference_preflight` 指向 `cast_voice_evidence_v1`。依照 [分角色核验](../scripts/cast_voice_contract.py) 绑定对白表、各角色有权使用的参考声、已选开场、每句输入与录音、整篇试听回执和母带。合成后的每句须逐采样对应发布文件。普通旁白项目继续执行其冻结声线规则。
+
 ## 第六、七步：唯一时钟与素材容量
+
+先登记配音和字幕，再登记字幕模块产出的 `timing_contract_v1` JSON。总控核对两份文件的哈希、帧率、条数和总帧数。采用用户初版时间轴时，保留 `user_timing_check` 中的时间锁引用与原件快照。登记、字幕阶段验收、正式渲染前和封存时均会重新比对各条起止时间。旧项目保留原有时钟格式。
 
 用户最终 SRT 原件保持不变；后续若批准删段，由字幕模块一次生成剪辑决定表、保留区间、新母带/SRT/帧契约与 `effective_timeline.json`。其他模块只解析这一入口；不得各自裁一次，或一轨读旧母带另一轨读新时钟。变更后绑定实际有效文件并走相应失效。技术剪接记录不能被写成新增完整 1× 试听。
 
@@ -82,7 +86,7 @@ python3 ../voxcpm-batch-dubbing/scripts/verify_voice_reference.py \
 
 - `bindings.subtitle` 和 `bindings.source_freeze` 绑定当前实际文件。
 - `capacities` 每行含 `subject`、正整数 `required_slots`、不重复的 `eligible_physical_groups`、`planned_callbacks` 非负整数；可用独立镜头加计划回扣须足够需求。
-- 每个物理镜头组必须来自冻结索引；跨章节共用的库存不能在多行重复当新增储备。用全片分配表作为 `capacity_review.evidence` 验证全局可用性。
+- 每个物理镜头组必须来自冻结索引；跨章节共用的库存不能在多行重复当新增储备。用全片分配表作为 `capacity_review.evidence` 验证全局可用性。按[需求驱动交接](../../game-footage-ingest-index/references/demand-driven-production.md)，该表应是带叙事职责的选镜草案，第八步接续它而非另做无关的全量分配；表的容量通过不代表语义通过。
 - `unresolved_capacity_gaps:0`；通用审查对象 `capacity_review`。
 - 回扣总预算不得大于冻结上限。正式选镜仍要再做全片审计，容量判断不能替代最终结果。
 
@@ -101,11 +105,21 @@ python3 ../voxcpm-batch-dubbing/scripts/verify_voice_reference.py \
 - `opening_review.watched_with_frozen_narration:true`；`shot_purposes` 每行 `{segment_id,purpose,new_information}` 必须恰好覆盖实际前 10 秒镜头。全段 CG/PV/过场，多个物理镜头；具体快慢服从叙事，不定 13 镜头配额。
 - `review_ui` 为 `{framework_id:"foxjiu-review-ui-v1",version_namespace,previous_version_namespace,framework_manifest:REF,framework_files:{"index.html":REF,"review.css":REF,"review.js":REF}}`。框架文件保持冻结 SHA，项目数据另接；新计划命名空间不得等于上一版，旧草稿保留但不继承批准。
 
+冻结了 `cut_policy=semantic_hold` 的项目允许一个镜头跨字幕连续播放。同一物理镜头、同一来源、成片帧相接且原片向前延续时才合并计数。倒退重播、时间缺口、换文件重命名都要单独核实。开头也按归并后的物理镜头数核算。
+
+如用户明确决定保留已看过的超限镜头，容量表与 A 审核包可引用同一份 `reuse_exception:REF`，保留原始统计。只接受有证据的当期例外。
+
+- 两份报告的 `bindings` 都要引用同一 `track_plan` 和 `selected_segments`。
+- 例外文件采用 `artifact_bound_reuse_exception_v1`，含 `selected_segments:REF`、`user_decision:REF`、实际批准的上限 `max_repeated_groups` 和 `max_group_occurrences`。相邻同镜剪辑单独确认后才可写入 `retain_adjacent_continuous_shot_edits:true`。
+- 决定文件需含 `decision=approved`、相同 `track_plan:REF` 和用户实际选中的原话 `user_quote`。校验器识别的选项是“保留已通过画面，登记本期例外”。不得替用户填写决定，换剪辑后重新核算。例外不覆盖时间缺口、素材身份、使用权或未通过的其他审核。
+
+如用户明确批准原片对照，可将指定的 A 轨片段标成 `original_reference_clip`。在报告中加入 `reference_footage_authorization:REF`，其文件含 `schema=bound_reference_footage_authorization_v1`、`decision=approved`、用户原话 `user_quote`、相同计划和选镜引用，以及 `sources` 数组。每项用 `source_id` 和 `artifact:REF` 锁定实际原片。素材可用范围仍按当期登记。
+
 总控在登记 A 审核包时重新计算复用；正式渲染前和封存时再次核对嵌套证据。不能只上传一份与实际选择无关的 `reuse_qa=PASS`。
 
 ## 第八至九步：BGM 试听到全长
 
-第八步 `bgm_review` 实体是用户选中的真实试听混音，meta 写 `candidate_id`。A–D 四个方向使用相同冻结旁白和可比范围/电平。角色分别获批，可一次回复登记。
+第八步 `bgm_review` 实体是用户选中的真实试听混音，meta 写 `candidate_id`。A–D 四个方向使用相同冻结旁白和可比范围/电平。角色分别获批，可一次回复登记。试听页的 A 到 F 可对应同名 ID 或 `BG_A` 至 `BG_F`。选择字母必须匹配所登记的试听文件。单独选配乐不会批准 A、B 或字幕轨。
 
 第九步 `bgm_master.meta.derivation:REF` 指向 `bgm_derivation_v2`：
 
@@ -161,6 +175,31 @@ python3 scripts/workflow.py approve-batch --root PROJECT_ROOT --decisions DECISI
 
 ## 第十一至十三步：按模式交付
 
+### 默认交付政策（2026-10-24 起，唯一维护位置）
+
+新一期默认 `delivery_mode=independent_tracks`、`final_assembly=none`。无需启动剪映、创建剪映工程、导入验证或从剪映导出；只在用户明确要求该应用时执行。`integrated` / `both` 也只由用户明确要求启用，不能因为已有整合预览而自动改成完整成片交付。旧项目冻结规格和已批准文件不自动迁移。
+
+2026-10-29 起新项目默认 `tracks=A,B,BGM`、`c_output_mode=disabled`，关键字幕原句的居中和标红替代独立 C。默认交付 A、B、BGM、字幕包、配音五类；只有明确启用 C 才追加该轨，未启用不造空文件：
+
+| 文件 | 内容 |
+|---|---|
+| A 轨 MP4 | 2K60 主画面，无旁白、BGM、B/C 或口播字幕烘焙 |
+| B 轨 MOV | 2K60 原生透明证据层，无音频 |
+| C 轨 MOV（仅明确启用时） | 历史或额外要求的独立透明辅助层，无音频 |
+| BGM WAV | 已选多曲编排，含换曲、渐变、旁白避让，不混入配音 |
+| 字幕包 | 当前冻结 SRT ＋ 绑定其 SHA 的强调样式清单；不能只交 SRT 后声称已保留居中/颜色 |
+| 配音 WAV | 当前已批准的独立旁白母带，不混入 BGM |
+
+字幕样式清单保留逐 cue 的位置、字号、换行和红色范围；纯 SRT 不承载这些样式。可另导出样式字幕文件或一条完整透明字幕轨供直接叠加，但它与普通字幕共用同一正文和时钟，不是另建 C 解释层。用户要验证编辑器兼容性时，按 `bc_editor_alpha_import_check_required` 实测透明度和边缘，再声明兼容。仅交付独立轨时保留媒体本身的透明度检查。
+
+各轨从同一零点开始，遵守同一帧/采样时钟；语音尾部不足时只按契约补静音，不拉伸已冻结旁白或字幕。封面仍按原流程另行交付。交付目录不只放网页或 JSON 清单：通过 resolver 放置文件或指向稳定正式母版的有效链接，不指向可清理缓存，逐项验证存在、SHA 和可解码/可读取；链接、云端占位与交付副本分别记录，不重复制造大文件。
+
+720p 全长整合代理继续用于检查音画、字幕和配乐，是审片产物，不是必须交付的合并母版。独立 BGM 已含音量自动化时记录基准增益，避免用户叠加时重复压低；清单附时钟、alpha 解释与必要的音量说明。
+
+总控负责交付模式与审批；渲染模块负责分轨、透明度和时钟 QA；其他模块引用本节，不另设一套交付默认值。新规则不回改历史审批，收尾确认也不等于公开发布或清理授权。
+
+### 机器登记与封存
+
 `delivery_mode=integrated|independent_tracks|both`。独立分轨提交：
 
 - `split_delivery` 文件 `schema:independent_delivery_v2,status:ready`；
@@ -169,6 +208,15 @@ python3 scripts/workflow.py approve-batch --root PROJECT_ROOT --decisions DECISI
 - `split_delivery_qa` 文件 `status:PASS,delivery:REF,audio_tail_pass:true,asset_clock_pass:true`，并保存实际 probe、解码和视觉检查收据。
 
 第十一阶段技术检查通过后可制作封面；已展示交付包的确认可在 11/12/13 阶段登记，封存时必须齐全。各封面比例仍分别绑定实际文件，但用户一次明确回复可记录多项；不存在的未来比例不能预批。独立模式不要求 `final_video`，`both` 要求两种交付都齐全。禁止修改私有控制器让 `seal_errors=[]`。
+
+### 选配透明字幕 MOV
+
+在创建创作者配置时传入 `--transparent-subtitles`，或在初始化前将配置的 `delivery_defaults.deliver_transparent_subtitles` 设为 `true`。仅当冻结的 `delivery_spec.deliver_transparent_subtitles=true` 且交付模式包含独立分轨时，以下校验生效。旧工程缺省行为不变。即使启用独立字幕视频，也需保留冻结 SRT。原有 C 轨仍承担辅助解释，另行启用、另交文件。
+
+1. 在 `split_delivery.assets` 中保留 `subtitle` 和 `timing_contract`，增加 `subtitle_style` 与 `subtitle_video`。这四项各自是 `{"path":"本期实际文件","sha256":"该文件的完整 SHA-256"}`。样式使用本期 `emphasis.json`，视频指向单独导出的透明 MOV，不能与 A、B、C 共用母版。
+2. `subtitle_style` 文件内填写 `srt_sha256`、`timing_contract_sha256` 以及按原顺序排列的 `cues`。每条保留 `text` 原文、`start_frame`、`end_frame` 和实际样式。按时间合同的 `frame_rounding_policy` 换算帧号，起点计入、终点不计入。位置、字号、关键词范围和换行见[字幕强调规范](../../zhangyanfa-track-design/references/foxjiu-evidence-card-style.md)。
+3. 在 `split_delivery_qa` 中添加对象 `transparent_subtitles`。其中 `bindings` 原样复制上述四项文件引用。`alpha_pass`、`no_audio_pass`、`outline_pass` 必须分别为 `true`，`checked_cues` 填完成检查的实际条数，需覆盖全部字幕。逐条检查描边闭合、红白交接、标点和画布边缘，保留本期检查记录。
+4. 总控重算哈希，核对每一条原文及帧区间。`ffprobe` 检查单视频流、零音轨、分辨率、起点、帧率和帧数。`ffmpeg` 抽检最长一句的中间帧，确认同帧存在透明背景和可见前景。抽检无法证明全片每个字的描边都完整，仍需完成上一步的逐条检查。
 
 ## 低内存、监控和增量执行
 

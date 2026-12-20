@@ -42,7 +42,7 @@ python tools/check.py
 python tools/check.py --swift
 ```
 
-统一检查器执行环境/结构/数据/本地 Markdown 文件链接/固定 UI 哈希检查、隔离缓存编译、真实 CLI 的 `--help`、各模块独立 unittest 与 staged/unstaged diff 检查。它不会下载模型或外部媒体。`--swift` 在 macOS 上 typecheck 四份原生辅助脚本。
+统一检查器执行环境/结构/数据/本地 Markdown 文件链接/固定 UI 哈希检查、隔离缓存编译、真实 CLI 的 `--help`、各模块独立 unittest 与 staged/unstaged diff 检查。它不会下载模型或外部媒体。`--swift` 在 macOS 上 typecheck 所有原生辅助脚本。
 
 定位单个模块时可运行：
 

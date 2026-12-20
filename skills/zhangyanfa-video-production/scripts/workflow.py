@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lightweight 13-stage controller for Alan's video-production workflow."""
+"""Lightweight 13-stage controller for the video-production workflow."""
 
 from __future__ import annotations
 
@@ -315,6 +315,25 @@ def next_approval_id(rows: list[dict[str, Any]]) -> str:
     return f"APR-{maximum + 1:04d}"
 
 
+BGM_SELECTION = re.compile(
+    r"(?:BGM?|配乐|配樂)\s*(?:我|也|就)?\s*(?:选(?:择|定|了|用)?|選(?:擇|定|了|用)?|=|就用)\s*"
+    r"(?:方案\s*)?([A-Za-z0-9_-]+)", re.I,
+)
+
+
+def bgm_choices(text: str) -> set[str]:
+    """Resolve named choices and short replies using the same syntax as approval."""
+    choices = BGM_SELECTION.findall(text)
+    if not choices:
+        shorthand = re.fullmatch(
+            r"(?:(?:选(?:择|了|用)?|就用)\s*(?:方案\s*)?)?((?:BG_)?[A-F])"
+            r"(?:[：:][^\n]+|[，,\s]*进入下一步)?[。！! ]*", text.strip(), re.I,
+        )
+        if shorthand:
+            choices.append(shorthand.group(1))
+    return {choice.lower() for choice in choices}
+
+
 def approval_quote_is_explicit(role: str, quote: str) -> bool:
     normalized = quote.strip()
     if (
@@ -324,6 +343,37 @@ def approval_quote_is_explicit(role: str, quote: str) -> bool:
     ):
         return False
     if APPROVAL_SIGNAL.search(normalized):
+        return True
+    # Explicit acceptance of the displayed cover revision. Presentation and SHA
+    # validation below still bind this acknowledgement to actual shown pixels.
+    if role in {"cover_16_9", "cover_4_3", "cover_3_4"} and re.fullmatch(
+        r"(?i:ok|okay)[，,\s]*这样可以[。！! ]*", normalized
+    ):
+        return True
+    # A positive acknowledgement closing the episode accepts only displayed
+    # covers. Artifact, presentation, timestamp and stage checks still apply.
+    if role in {"cover_16_9", "cover_4_3", "cover_3_4"} and re.fullmatch(
+        r"(?i:ok|okay)[，,\s]*(?:这期就这样[，,\s]*)?进入下一期[。！! ]*", normalized
+    ):
+        return True
+    # Closing the displayed cover round is also an acceptance. This exact
+    # positive clause still needs the original message, display and SHA checks.
+    if role in {"cover_16_9", "cover_4_3", "cover_3_4"} and re.fullmatch(
+        r"(?:(?i:ok|okay)[，,\s]*)?这(?:一)?期就这样(?:了)?[。！! ]*", normalized
+    ):
+        return True
+    # A named candidate selects its already displayed 16:9 pixels only.
+    # Presentation/SHA checks remain mandatory; derivative ratios are excluded.
+    if role in {"cover_candidates", "cover_16_9"} and re.fullmatch(
+        r"封面\s*选\s*[A-Fa-f](?:[，,\s]*进入下一步)?[。！! ]*", normalized
+    ):
+        return True
+    # A completed audition followed by the explicit next subtitle step is a
+    # narration acceptance. Artifact presentation and released-audio checks
+    # remain mandatory; a bare request to continue is not sufficient.
+    if role == "narration" and re.fullmatch(
+        r"听完了[，,\s]*进入下一步[，,\s]*修字幕[。！! ]*", normalized,
+    ):
         return True
     # A completed 1x audition followed by explicit adoption of the supplied
     # subtitle timeline accepts the displayed narration. Keep this scoped to
@@ -362,11 +412,14 @@ def approval_quote_is_explicit(role: str, quote: str) -> bool:
         normalized,
     ):
         return True
-    if role in {"split_delivery", "final_video", "cover_16_9", "cover_4_3", "cover_3_4"} and re.search(
-        r"(?:这期|本期|视频|交付).{0,12}(?:结束了|完成了|做好了)", normalized
+    if role in {"split_delivery", "final_video", "cover_16_9", "cover_4_3", "cover_3_4"} and (
+        re.search(r"(?:这期|本期|视频|交付).{0,12}(?:结束了|完成了|做好了)", normalized)
+        or re.fullmatch(r"这一期(?:就(?:这样)?)?(?:结束了?|完成了|做好了)[。！! ]*", normalized)
     ):
         return True
-    if role in {"bgm_master", "bgm_review"} and re.search(r"\bBGM?\s*=\s*[A-Za-z0-9_-]+\b", normalized, re.I):
+    # A named, already presented BGM candidate is an explicit selection.
+    # Keep the shorthand scoped to BGM; artifact and presentation checks remain.
+    if role in {"bgm_master", "bgm_review"} and bgm_choices(normalized):
         return True
     if role == "cover_candidates" and re.search(r"(?:选|要)(?:第)?[一二三四五六1-6A-Fa-f](?:张|稿|版)?", normalized):
         return True
@@ -710,7 +763,7 @@ def current_submission_errors(root, authority, deliverables, approvals):
         return []
     errors = []
     items = deliverables.get("items", {})
-    for role in ("script_qa", "voice_release", "source_freeze", "a_review"):
+    for role in ("script_qa", "voice_release", "timing_contract", "source_freeze", "a_review"):
         item = items.get(role)
         if not item:
             errors.append(f"missing required submission review: {role}")
@@ -735,7 +788,7 @@ def check_stage(
     if delivery_mode(authority) not in {"integrated", "independent_tracks", "both"}:
         errors.append("unknown delivery mode")
     # Only opted-in, frozen v2 contracts acquire new submission gates.
-    quality_role = {"03_script_build": "script_qa", "05_narration": "voice_release",
+    quality_role = {"03_script_build": "script_qa", "05_narration": "voice_release", "06_subtitle": "timing_contract",
                     "07_source_freeze": "source_freeze", "08_track_design": "a_review"}.get(stage)
     if quality_role and item_for(deliverables, quality_role):
         errors.extend(contracts.check_submission(root, quality_role, item_for(deliverables, quality_role),
@@ -1303,6 +1356,10 @@ def command_init(args: argparse.Namespace) -> int:
         delivery_spec.update(house_style.get("delivery_defaults", {}))
         if args.delivery_mode:
             delivery_spec["delivery_mode"] = args.delivery_mode
+        # No editor is required for independent delivery. Explicit legacy tools remain valid.
+        delivery_spec["final_assembly"] = args.assembly_tool or (
+            "none" if delivery_spec.get("delivery_mode") == "independent_tracks" else "ffmpeg"
+        )
         if args.a_subtitles:
             delivery_spec["a_subtitle_baked"] = args.a_subtitles == "burn"
         if args.final_subtitles:
@@ -1543,11 +1600,19 @@ def decision_text(role: str, quote: str, clause: str | None = None) -> str:
         text = quote
     if not approval_quote_is_explicit(role, text):
         raise WorkflowError("the user message does not explicitly approve this artifact scope")
-    track_tokens = {"a_review": r"(?<![A-Za-z])A(?:轨|審核|审核|通过|通過|批准|[、，,])",
-                    "b_review": r"(?<![A-Za-z])B(?:轨|審核|审核|通过|通過|批准|[、，,])",
-                    "c_review": r"(?<![A-Za-z])C(?:轨|審核|审核|通过|通過|批准|[、，,])",
+    track_tokens = {"a_review": r"(?<![A-Za-z])A(?:轨|審核|审核|通过|通過|批准|[、，,]|(?:和|与|及)\s*[ABC](?:轨|審核|审核|通过|通過|[、，,]))",
+                    "b_review": r"(?<![A-Za-z])B(?:轨|審核|审核|通过|通過|批准|[、，,]|(?:和|与|及)\s*[ABC](?:轨|審核|审核|通过|通過|[、，,]))",
+                    "c_review": r"(?<![A-Za-z])C(?:轨|審核|审核|通过|通過|批准|[、，,]|(?:和|与|及)\s*[ABC](?:轨|審核|审核|通过|通過|[、，,]))",
                     "bgm_review": r"BGM|配乐|配樂"}
-    mentioned = {key for key, pattern in track_tokens.items() if re.search(pattern, text, re.I)}
+    # A letter naming the selected mix is not a picture-track approval.
+    scoped_text = BGM_SELECTION.sub("BGM", text)
+    mentioned = {key for key, pattern in track_tokens.items() if re.search(pattern, scoped_text, re.I)}
+    if re.search(r"字幕", scoped_text) and role in track_tokens:
+        mentioned.add("c_review")
+    if role in {"a_review", "b_review", "c_review"} and mentioned == {"bgm_review"} and not re.search(
+        r"通过|批准|确认无误|没问题|合格", scoped_text
+    ):
+        raise WorkflowError("selecting music does not approve picture tracks")
     if role in track_tokens and mentioned and role not in mentioned and not re.search(r"全部|所有|整体|整體", text):
         raise WorkflowError("the explicit decision names another track, not this artifact")
     return text
@@ -1606,9 +1671,16 @@ def record_decisions(root: Path, quote: str, decisions: list[dict[str, Any]], de
             if not item:
                 raise WorkflowError(f"artifact is not registered: {role}")
             if role == "bgm_review":
-                choice = re.search(r"(?:BGM|配乐|配樂)\s*(?:也|就)?\s*(?:选(?:择|定)?|選(?:擇|定)?|=)\s*([A-Za-z0-9_-]+)", chosen_clause, re.I)
-                if choice and choice.group(1).lower() != str(item.get("meta", {}).get("candidate_id", "")).lower():
-                    raise WorkflowError("the selected BGM ID differs from the registered audition")
+                choices = bgm_choices(chosen_clause)
+                if choices:
+                    registered_id = str(item.get("meta", {}).get("candidate_id", "")).lower()
+                    # Review pages label BG_A..BG_F as A..F. Accept only this
+                    # exact display alias; other mismatches still fail.
+                    aliases = {registered_id}
+                    if re.fullmatch(r"bg_[a-f]", registered_id):
+                        aliases.add(registered_id[3:])
+                    if not choices.issubset(aliases):
+                        raise WorkflowError("the selected BGM ID differs from the registered audition")
             errors = artifact_errors(root, item, authority)
             errors.extend(contracts.check_submission(root, role, item, authority, deliverables.get("items", {})))
             if errors:
@@ -1901,10 +1973,11 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--target-duration-min-seconds", type=int)
     init.add_argument("--target-duration-max-seconds", type=int)
     init.add_argument("--cut-policy", choices=("per_caption_refresh", "semantic_hold"), required=True)
-    init.add_argument("--tracks", required=True)
-    init.add_argument("--b-output-mode", choices=("green", "alpha"), required=True)
-    init.add_argument("--c-output-mode", choices=("green", "alpha"), required=True)
-    init.add_argument("--assembly-tool", choices=("jianying", "hyperframes"), required=True)
+    init.add_argument("--tracks", default="A,B,BGM", help="Enabled tracks; new projects default to A,B,BGM with caption emphasis replacing C")
+    init.add_argument("--b-output-mode", choices=("green", "alpha"), default="alpha")
+    init.add_argument("--c-output-mode", choices=("green", "alpha"), default="alpha")
+    init.add_argument("--assembly-tool", choices=("none", "ffmpeg", "jianying", "hyperframes"),
+                      help="Optional final assembly tool; defaults to none for independent tracks, ffmpeg for merged delivery")
     init.add_argument("--house-style", default=str(DEFAULT_HOUSE_STYLE))
     init.add_argument("--delivery-mode", choices=("integrated", "independent_tracks", "both"))
     init.add_argument("--a-subtitles", choices=("exclude", "burn"))

@@ -37,9 +37,9 @@ python3 scripts/index_bgm_library.py \
 
 先看未充分使用的本地原曲，再补与缺口有关的作者直供曲、游戏官方主题或已获准的生成音乐。是否具备发布条件单独核验，不能因为下载成功或它是 OST 就当作已授权。对于有署名条件的曲目，随交付提供可直接使用的署名清单。
 
-默认先评估 12 首不同作品，再设计 house style 规定的四套候选；至少三首主曲未在最近三期候选中出现，最近三期实际选中的作品最多保留一首。四套主曲应涵盖至少三类实际配器，避免四首相近的钢琴氛围曲假装成四种方向。
+具备已核实的本地样本池时，常规制作先读 [已通过池与偏好](opening-preferences.md)，从池内按本期职责建立短名单，复用已有检查，仅补新版本、缺口或改变的混音。不要求每期重新比较 12 首、不要求三首陌生主曲；同曲跨期使用需要贴题理由，但不因“曾展示过”自动排除。方案间仍要有实际差异，不能只换标题。缺少某种段落功能或用户主动要求扩大范围时，才进入扩充模式；原先 12 首、近期新主曲和配器多样性目标仅作扩充时的编辑参考。
 
-这些是解决候选收缩的编辑默认值，不是为了凑数牺牲贴题。固定角色主题、连续专题、用户指定单曲或真实可用素材不足时，记录 `policy_reason` 或具体 `exceptions`；不能为了消掉红字编造配器、历史、作品身份。新作品身份和实际源曲 SHA 一致是不可用例外绕过的要求。
+`audit_bgm_diversity.py` 保留历史数值默认项，常规制作应按真实短名单在计划的 `policy` 中显式设置 `minimum_shortlist_compositions`、`minimum_fresh_leads` 等，并写 `policy_reason` 说明曲库规模、审听范围及本次调整的真实原因。具体复用可用 `exceptions` 的 `recent_selection_overuse`，配器集中可用 `palette_concentration`，说明真实原因；不要虚构新曲、配器或作品数来消除报错。该配置不豁免源文件身份、冻结时钟、真实方案区别和实际试听绑定。候选数仍读取本期 house style，完整多曲编排仍按原流程审核。
 
 ## 发现计划与实际候选绑定
 
@@ -47,7 +47,8 @@ python3 scripts/index_bgm_library.py \
 
 ```json
 {
-  "schema": "bgm_discovery_v1",
+  "schema": "bgm_discovery_v2",
+  "target_frame_count": 36000,
   "shortlist": [
     {"track_id": "catalog_track_id", "fit_reason": "稀疏低音用于引文段，主旋律不会持续抢占专名"}
   ],
@@ -55,7 +56,7 @@ python3 scripts/index_bgm_library.py \
     {
       "candidate_id": "BG_A",
       "lead_track_id": "catalog_track_id",
-      "track_ids": ["catalog_track_id"],
+      "track_ids": ["catalog_track_id", "evidence_track_id", "ending_track_id"],
       "rationale": "解释这套方向如何服务本期核心判断",
       "evidence_strategy": "明确证据段如何减薄或留白",
       "turn_strategy": "明确反转和结尾如何变化"
@@ -65,10 +66,11 @@ python3 scripts/index_bgm_library.py \
 }
 ```
 
-示例仅说明字段；实际填完整短名单与全部候选。含有歌词、合唱、效果人声或未核实人声的方案补 `vocal_review`，说明语义和旁白遮蔽的核查结果。
+示例仅说明发现字段；实际填完整短名单与全部候选，并按 [多曲编排要求](score-and-mix-policy.md#多曲编排字段与切换审听)为每套加入覆盖全长的 `score_sections`。不能把单主曲方案沿用为新候选。含有歌词、合唱、效果人声或未核实人声的方案补 `vocal_review`，说明语义和旁白遮蔽的核查结果。
 
 ```bash
 python3 scripts/audit_bgm_diversity.py \
+  --require-multitrack \
   --catalog catalog_snapshot.json --history history_snapshot.json \
   --plan bgm_discovery.json --review-manifest bgm_review_manifest.json \
   --output bgm_diversity_audit.json
