@@ -9,7 +9,7 @@ body:
     attributes:
       label: 影响模块
       options:
-        - zhangyanfa-video-production（总控/目录/审批）
+        - zhangyanfa-video-production（总控/目录/审批/跨期检索与画面复核）
         - game-lore-script（研究/稿件）
         - game-footage-ingest-index（素材/镜头库）
         - voxcpm-batch-dubbing（配音）

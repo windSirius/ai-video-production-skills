@@ -7,7 +7,7 @@
 | 环境 | 验证范围 | 限制 |
 | --- | --- | --- |
 | Linux，Python 3.11/3.14 | CI 全部 Python 回归、媒体合成测试、包和数据检查 | Apple Vision、macOS 资源监督与桌面编辑器不在此环境运行 |
-| macOS，Python 3.14 | CI 同一套回归与四份 Swift 脚本 typecheck | 真实屏幕、OCR、模型推理和正式渲染仍需制作机器检查 |
+| macOS，Python 3.14 | CI 同一套回归与全部 Swift 脚本 typecheck | 真实屏幕、OCR、模型推理和正式渲染仍需制作机器检查 |
 | Python 3.12/3.13 | 支持的中间版本 | CI 测试最低和最高版本，不逐个覆盖 |
 | Windows | 未验证 | 路径、POSIX 锁和 macOS 专用脚本不能据 Python 测试结果宣称可用 |
 
@@ -65,3 +65,7 @@ macOS 已安装 Homebrew 时可用 `brew install ffmpeg`。Ubuntu/Debian 使用 
 - Python HTTPS 证书失败：旧采集工具可安装 `requirements-legacy.txt`，或修复当前 Python 的证书信任；不要关闭 TLS 校验。
 - 找不到模型/服务：确认独立运行时及实际版本，不能为通过 QA 用合成静音或另一声线替代。
 - Skill 没出现或出现两个版本：检查安装路径与同名目录，参见 [INSTALL.md](INSTALL.md)。
+
+## 可选的制作检索服务
+
+本地检索使用标准库 SQLite（含 FTS5 和 JSON 函数）。像素检查用 Pillow 与 FFmpeg，macOS 可借助 Swift 和 Vision 检查文字与人脸。MCP 独立安装 [requirements-mcp.txt](requirements-mcp.txt)；常规工作流和检索命令无需服务端依赖。

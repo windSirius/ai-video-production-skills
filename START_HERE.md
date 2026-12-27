@@ -16,6 +16,17 @@ python tools/install_skills.py
 
 最后一步会预览目标。确认没有同名旧安装，再运行 `python tools/install_skills.py --apply`。安装九个生产模块，保留五个兼容模块供旧工程选装。已有同名技能时，按[更新说明](INSTALL.md)先核对和备份。重启宿主，让它识别新增的技能。
 
+<a id="library"></a>
+## 先试用素材检索、视觉分析和历史案例库
+
+完成上面的环境安装后即可试用。下面这一步在临时目录生成示例项目、画面和选镜记录，检查三个模块，结束后自动清理。无需声音样本、私人素材或历史数据库。希望同时检查六个只读工具时，先运行 `python -m pip install -r requirements-mcp.txt`。没有这个可选依赖时会跳过 MCP 测试。
+
+```bash
+python -m unittest discover -s tools/tests -p 'test_fox*.py' -v
+```
+
+看到 `OK` 后，可按下文建立自己的项目。macOS 的文字和人脸识别需要 Swift 和 Apple Vision。Linux 可用检索、抽帧、像素检查及案例库。画面检测用于提醒复核，机器识别失败时仍需查看原帧。
+
 ## 2　建立自己的身份配置
 
 要合成自己的声音，准备一段有合成使用权的 PCM WAV 和逐字相符的 UTF-8 文本。先把下面的示例路径、片尾和本地可用的授权字体改成自己的。只在确认有相应权利时使用确认参数。
@@ -68,6 +79,34 @@ python "$CONTROL/workspace_layout.py" doctor --root "$EP"
 > $zhangyanfa-video-production 继续 [项目路径]，用 [独立配置目录]。按本期冻结的片尾、声线和字体制作。先研究 [主题]，按剧情回查原文与原型，指出证据缺口。稿件通过后，开头先出四版。配画用 A 轨叙事、B 轨原文对读，另交付透明字幕视频和 SRT，四套配乐先试听。各阶段把实际文件给我审。
 
 口头说的“字幕 C 轨”指独立的字幕视频。控制器里 `--tracks` 的 `C` 是旧版额外解释层。只需字幕时不用开这个开关。上面的独立配置用 `--transparent-subtitles` 要求交付可单独导入的透明字幕。仅需 SRT 时在创建配置时去掉该参数。交接时明确写出透明字幕视频、SRT、样式、旁白和 BGM，避免重叠。
+
+### 把自己的项目加入检索
+
+沿用上一步的 `SPACE`、`EP` 和 `CONTROL`。按期登记一次即可。已在统一项目索引中的项目可跳过登记。下面的命令不会更改项目审批。
+
+```bash
+export FOXJIU_WORKSPACE="$SPACE"
+python "$CONTROL/workflow.py" library register "$EP"
+```
+
+有原片总表、选镜清单或 B 轨方案后再建库。空项目不会生成空数据库。以后每次新开终端时，记得设置工作区变量或在 `library` 后使用 `--workspace "$SPACE"`。
+
+```bash
+python "$CONTROL/workflow.py" library build
+python "$CONTROL/workflow.py" library status
+python "$CONTROL/workflow.py" library media "挥刀" --min-height 1080
+python "$CONTROL/workflow.py" library cases "原文对读"
+```
+
+结果取决于自己的素材和历史项目。用 `library inspect` 检查实际画面，命令和参数见[制作检索与画面复核](skills/zhangyanfa-video-production/references/production-library.md)。原始素材授权仅对当期生效。
+
+要在 Codex 中使用六个只读工具，可从已激活的虚拟环境运行以下命令。确保目录和虚拟环境长期保留。下例使用已安装的总控，若只用解压目录，将 `$HOME/.agents/skills` 换为 `$PWD/skills`。
+
+```bash
+python -m pip install -r requirements-mcp.txt
+codex mcp add foxjiu_production --env PATH="$PATH" -- "$(command -v python)" -B "$HOME/.agents/skills/zhangyanfa-video-production/scripts/fox_production.py" --workspace "$FOXJIU_WORKSPACE" serve
+codex mcp get foxjiu_production
+```
 
 ## 4　先验证最常用的两步
 
