@@ -35,6 +35,10 @@ python3 scripts/workflow.py status --root PROJECT_ROOT
 
 新项目必须执行 [v2 提交、审批与交付硬流程](references/submission-contracts-v2.md)。`production_contract_version=2` 的稿件、配音、素材容量和 A 轨提交均须绑定真实审校收据；总控会复算全片复用并核验嵌套证据。旧项目的冻结 v1 规则保持有效；不能为通过新门禁而篡改旧项目，也不能给新项目选择 v1 来规避检查。迁移必须是独立、有明确范围的工作。
 
+## 现有项目的素材与案例检索
+
+进入第七步或第八步时，先按[制作检索与画面复核](references/production-library.md)查现有素材和同类案例。使用已配置的 foxjiu_production 只读 MCP，或等价的 `workflow.py library` 命令。已建库时，本期素材冻结、配画、整合通过后和封存后自动刷新索引。刷新异常单独报告，按需重建。没有本地索引时继续走原有素材与审片流程。
+
 ## 十三阶段
 
 1. 项目初始化

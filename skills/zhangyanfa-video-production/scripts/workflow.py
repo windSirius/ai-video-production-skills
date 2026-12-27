@@ -1826,6 +1826,20 @@ def command_authorize_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def _with_library(payload, root, stage):
+    # Update a disposable index only after the authoritative transition has succeeded.
+    # A missing optional module or a locked snapshot must not invalidate that transition.
+    if stage in {"07_source_freeze", "08_track_design", "09_integrated_720_review", "13_seal"}:
+        try:
+            from fox_library import refresh_after_stage
+            summary = refresh_after_stage(root, stage)
+            if summary:
+                payload["library"] = summary
+        except Exception as exc:
+            payload["library"] = {"refresh_warning": str(exc)[:350]}
+    return payload
+
+
 def command_advance(args: argparse.Namespace) -> int:
     root = Path(args.root).expanduser().resolve()
     with project_lock(root):
@@ -1849,7 +1863,8 @@ def command_advance(args: argparse.Namespace) -> int:
         next_stage = first_incomplete_after(root, stage, authority, deliverables)
         set_current_stage(current, next_stage)
         save_project(root, current, authority, deliverables, approvals)
-        print(json.dumps({"completed": stage, "current_stage": next_stage, "warnings": warnings}, ensure_ascii=False))
+    payload = {"completed": stage, "current_stage": next_stage, "warnings": warnings}
+    print(json.dumps(_with_library(payload, root, stage), ensure_ascii=False))
     return 0
 
 
@@ -1955,7 +1970,8 @@ def command_seal(args: argparse.Namespace) -> int:
         current["next_action"] = ""
         current["blocked_by"] = []
         save_project(root, current, authority, deliverables, approvals)
-        print(json.dumps({"status": "sealed", "root": str(root)}, ensure_ascii=False))
+    payload = {"status": "sealed", "root": str(root)}
+    print(json.dumps(_with_library(payload, root, "13_seal"), ensure_ascii=False))
     return 0
 
 
@@ -1991,6 +2007,10 @@ def build_parser() -> argparse.ArgumentParser:
     status = subparsers.add_parser("status", help="show current stage and gate")
     status.add_argument("--root", required=True)
     status.set_defaults(func=command_status)
+
+    if Path(__file__).with_name("fox_production.py").is_file():
+        from fox_production import add_arguments
+        add_arguments(subparsers.add_parser("library", help="素材与案例检索、抽帧检查、本地只读 MCP"))
 
     register = subparsers.add_parser("register", help="register one current-stage artifact")
     register.add_argument("--root", required=True)

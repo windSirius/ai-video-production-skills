@@ -17,6 +17,10 @@ description: 获取、校验并索引游戏视频素材，建立可检索的镜�
 
 先读取本期 `workspace_paths.json`，遵守[统一目录与素材规范](../zhangyanfa-video-production/references/workspace-layout.md)。原片按来源 ID 登记到共用原始素材库，当前项目在 `sources/vNNN` 保存索引与冻结清单；代理、全量抽帧、OCR/ASR放 `cache:ingest`。已有用户指定原片位置优先，登记引用，不强行搬迁。新下载前先查已有 source ID、URL 与 SHA。 所有新版本先分配目录，再写文件；不自行发明另一套阶段路径。旧期 `legacy_indexed` 工作台用于导航，不视作新生产目录或新的审批权威。
 
+## 查找已有素材
+
+在下载或重新索引前，先用[制作检索](../zhangyanfa-video-production/references/production-library.md)的 `search_footage` 分别查动作与对白。用 `preview_frames` 复看最接近的片段，区分原片秒数和截取文件内秒数。候选不足时继续原有补源流程。索引中的旧期权限、他期回扣和文字命中都不代替当前审看与本期许可。
+
 ## 模式
 
 - `reconnaissance`：写稿前梳理完整剧情、可见台词、人物、事件、证据与素材缺口。

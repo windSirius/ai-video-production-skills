@@ -56,3 +56,6 @@ source_manifest.json
 house_style.json
 accepted-opening-samples.json
 approval_ledger.jsonl
+
+# Local production index, creator feedback and source paths
+**/00_管理/制作检索/

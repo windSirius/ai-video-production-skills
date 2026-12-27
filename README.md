@@ -114,3 +114,22 @@ CI 覆盖 Linux Python 3.11/3.14 与 macOS Python 3.14，macOS 额外检查 Swif
 依赖范围用于限定已支持的大版本，不是模型环境的锁文件。正式制作另记录实际 Python、工具、模型与服务版本。安装器只复制 skill 源文件，不负责配置推理服务或自动安装第三方插件。
 
 不提交密钥、私人声音、原始素材、模型权重、剪映工程或渲染产物。本机专有路径也不进入公共仓库；处理规范见 [SECURITY.md](SECURITY.md)。
+
+## 可选的跨期检索与画面复核
+
+独立创作者请先看[无素材试跑及项目登记](START_HERE.md#library)。在已有统一项目索引的工作区，用 [制作检索](skills/zhangyanfa-video-production/references/production-library.md) 查动作、原生对白、历史设计和返修样例。送审前可抽样看画面、定位文字和红框。原片与审批保持原位。首次使用时在仓库根目录执行以下命令，工作区变量指向自己的实际目录。
+
+```bash
+export FOXJIU_WORKSPACE="$HOME/Documents/视频工作区"
+python3 skills/zhangyanfa-video-production/scripts/workflow.py library build
+python3 skills/zhangyanfa-video-production/scripts/workflow.py library cases "原文对读"
+```
+
+若需要在 Codex 中直接返回预览图，可在本地虚拟环境中安装 SDK 并登记只读服务。
+
+```bash
+python3 -m pip install -r requirements-mcp.txt
+codex mcp add foxjiu_production --env PATH="$PATH" -- "$(command -v python3)" -B "$PWD/skills/zhangyanfa-video-production/scripts/fox_production.py" --workspace "$FOXJIU_WORKSPACE" serve
+```
+
+检索快照及账号配置仅保存在创作者自己的设备或所选工作区，勿提交到共享仓库。

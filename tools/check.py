@@ -65,8 +65,11 @@ def main() -> int:
                 for path in swift_sources:
                     print(f"Swift: {path.relative_to(ROOT)}", flush=True)
                     run(["xcrun", "swiftc", "-typecheck", "-module-cache-path", str(Path(temporary) / "swift-cache"), str(path)], env)
-            run(["git", "diff", "--check"], env)
-            run(["git", "diff", "--cached", "--check"], env)
+            if (ROOT / ".git").exists():
+                run(["git", "diff", "--check"], env)
+                run(["git", "diff", "--cached", "--check"], env)
+            else:
+                print("Source archive: no Git diff to check.", flush=True)
         # A second structural pass proves compilation/tests didn't poison validation.
         run([python, "tools/validate_skills.py"], env)
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
