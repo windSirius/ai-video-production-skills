@@ -16,10 +16,31 @@ python tools/install_skills.py
 
 最后一步会预览目标。确认没有同名旧安装，再运行 `python tools/install_skills.py --apply`。安装九个生产模块，保留五个兼容模块供旧工程选装。已有同名技能时，按[更新说明](INSTALL.md)先核对和备份。重启宿主，让它识别新增的技能。
 
+<a id="cine"></a>
+## 先用一段星空试画面
+
+完成第一步环境安装后，在同一个终端运行以下两条命令。只想试画面时，可以先跳过复制技能。需要 FFmpeg 的 libx264 和 prores_ks 编码器，三维样片需要 OpenGL 3.3。[Ubuntu 与无桌面环境设置](DEPENDENCIES.md#cine)。
+
+```bash
+python -m pip install -r requirements-cine.txt
+python tools/try_cine.py --output "$HOME/画面试跑"
+```
+
+请给 `--output` 一个新目录。省略该选项时只显示测试结果并清理临时样片。看到 `PASS` 后，可用播放器看 MP4，或把 MOV 放在剪映的彩色底图上检查透明效果。试跑不依赖 MCP 或私人素材。
+
+| 想检查的功能 | 观察位置 |
+| --- | --- |
+| 摄影机运动分析 | 播放 source.mp4，确认星空先沿一个方向移动，再反向移动。终端会给出第一段的画面运动方向 |
+| 镜头匹配 | 比较终端里同向与反向的得分。用这个结果辅助选择，仍需核对人物、动作与口播 |
+| 调色 | 对比 source.mp4、grade.mp4 与 match.mp4。第二镜会参考第一镜的调色 |
+| 动态设定演示 | photo.mp4 演示照片运镜，hanoi.mov 和 flow.mov 展示三维拆解、汇聚和断开 |
+
+接入真实项目时，先按下文设置 `FOXJIU_WORKSPACE`。用 `workflow.py library cine` 只读分析，再用 `workflow.py cine` 将分镜候选输出到项目审核缓存。详见[分镜示例](skills/zhangyanfa-video-production/references/cine.md)。如果代理或 MCP 使用另一套 Python 环境，请给它设置 `FOXJIU_CINE_PYTHON`，值取自安装画面依赖后运行的 `python -c "import sys; print(sys.executable)"`。已有 MCP 服务需要重启才能看到 `analyze_sequence`。
+
 <a id="library"></a>
 ## 先试用素材检索、视觉分析和历史案例库
 
-完成上面的环境安装后即可试用。下面这一步在临时目录生成示例项目、画面和选镜记录，检查三个模块，结束后自动清理。无需声音样本、私人素材或历史数据库。希望同时检查六个只读工具时，先运行 `python -m pip install -r requirements-mcp.txt`。没有这个可选依赖时会跳过 MCP 测试。
+完成上面的环境安装后即可试用。下面这一步在临时目录生成示例项目、画面和选镜记录，检查三个模块，结束后自动清理。无需声音样本、私人素材或历史数据库。希望同时检查七个只读工具时，先运行 `python -m pip install -r requirements-mcp.txt`。没有这个可选依赖时会跳过 MCP 测试。
 
 ```bash
 python -m unittest discover -s tools/tests -p 'test_fox*.py' -v
@@ -100,7 +121,7 @@ python "$CONTROL/workflow.py" library cases "原文对读"
 
 结果取决于自己的素材和历史项目。用 `library inspect` 检查实际画面，命令和参数见[制作检索与画面复核](skills/zhangyanfa-video-production/references/production-library.md)。原始素材授权仅对当期生效。
 
-要在 Codex 中使用六个只读工具，可从已激活的虚拟环境运行以下命令。确保目录和虚拟环境长期保留。下例使用已安装的总控，若只用解压目录，将 `$HOME/.agents/skills` 换为 `$PWD/skills`。
+要在 Codex 中使用七个只读工具，可从已激活的虚拟环境运行以下命令。确保目录和虚拟环境长期保留。下例使用已安装的总控，若只用解压目录，将 `$HOME/.agents/skills` 换为 `$PWD/skills`。
 
 ```bash
 python -m pip install -r requirements-mcp.txt

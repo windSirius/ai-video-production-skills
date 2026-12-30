@@ -222,6 +222,21 @@ def server(workspace):
         )
 
     @app.tool(annotations=safe)
+    def analyze_sequence(
+        ref: str,
+        start_s: float,
+        end_s: float,
+        candidates: list[dict[str, Any]] | None = None,
+        look: str = "neutral",
+    ) -> dict[str, Any]:
+        """只读分析本机视频运动、切点和调色建议。先按语义选镜，再按连续性排序。
+        每个候选为 {ref,start_s,end_s}，使用文件秒数，每段 0.2–30 秒，最多 4 项，共 50 秒。
+        参考末镜匹配各候选首镜。look 为 neutral/myth/memory/archive/abyss/political。"""
+        from fox_cine_read import analyze_sequence as run_sequence
+
+        return run_sequence(Library(workspace), ref, start_s, end_s, candidates, look)
+
+    @app.tool(annotations=safe)
     def inspect_visual(
         ref: str,
         times: list[float] | None = None,
@@ -274,6 +289,12 @@ def add_arguments(parser):
                 cmd.add_argument("--mode", choices=("all", "action", "dialogue"), default="all")
             else:
                 cmd.add_argument("--verified-only", action="store_true")
+    cine = sub.add_parser("cine", help="只读检查运镜、调色建议并比较候选衔接")
+    cine.add_argument("ref", help="本机素材 ref 或工作区绝对视频路径")
+    cine.add_argument("--start-s", required=True, type=float)
+    cine.add_argument("--end-s", required=True, type=float)
+    cine.add_argument("--candidates", type=json.loads, help="最多 4 项的 JSON 数组，每项为 ref、start_s、end_s")
+    cine.add_argument("--look", default="neutral", help="neutral/myth/memory/archive/abyss/political")
     for name in ("inspect", "preview"):
         cmd = sub.add_parser(
             name, help="查看画面问题" if name == "inspect" else "输出 JPEG 联系图到二进制标准输出"
@@ -320,6 +341,12 @@ def command(args):
                 getattr(args, "min_height", 0),
                 getattr(args, "mode", "all"),
                 getattr(args, "verified_only", False),
+            )
+        elif kind == "cine":
+            from fox_cine_read import analyze_sequence
+
+            data = analyze_sequence(
+                lib, args.ref, args.start_s, args.end_s, args.candidates, args.look
             )
         elif kind == "focus":
             data = check_focus(lib, args.ref, args.start)

@@ -39,6 +39,8 @@ python3 scripts/workflow.py status --root PROJECT_ROOT
 
 进入第七步或第八步时，先按[制作检索与画面复核](references/production-library.md)查现有素材和同类案例。使用已配置的 foxjiu_production 只读 MCP，或等价的 `workflow.py library` 命令。已建库时，本期素材冻结、配画、整合通过后和封存后自动刷新索引。刷新异常单独报告，按需重建。没有本地索引时继续走原有素材与审片流程。
 
+选镜时对关键转场的候选比较运镜、视觉重心和光色。配画时按口播设计合影运镜、设定演示和关系变化。详见[镜头衔接、调色与动态演示](references/cine.md)。
+
 ## 十三阶段
 
 1. 项目初始化

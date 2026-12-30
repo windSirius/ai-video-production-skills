@@ -2008,6 +2008,10 @@ def build_parser() -> argparse.ArgumentParser:
     status.add_argument("--root", required=True)
     status.set_defaults(func=command_status)
 
+    if Path(__file__).with_name("fox_cine.py").is_file():
+        import fox_cine
+        fox_cine.add_parser(subparsers)
+
     if Path(__file__).with_name("fox_production.py").is_file():
         from fox_production import add_arguments
         add_arguments(subparsers.add_parser("library", help="素材与案例检索、抽帧检查、本地只读 MCP"))

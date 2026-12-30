@@ -8,6 +8,12 @@
 
 **[新创作者从这里开始](START_HERE.md)** · [制作实操与常见返修](PLAYBOOK.md) · [安装与更新](INSTALL.md) · [依赖与平台支持](DEPENDENCIES.md) · [更新记录](CHANGELOG.md) · [开发约定](CONTRIBUTING.md)
 
+### 试用摄影机运动分析、镜头匹配、调色和动态演示
+
+[下载 main 压缩包](https://github.com/windSirius/ai-video-production-skills/archive/refs/heads/main.zip) · [首次安装与样片自检](START_HERE.md#cine) · [分镜参数与示例](skills/zhangyanfa-video-production/references/cine.md)
+
+新工具能比较两个候选镜头能否顺接，按镜头调整光色、保留原文和字幕颜色，还可以制作照片运镜、三维汉诺塔和可分流、断开的透明关系图。自检使用程序生成的星空片段，解压后即可按说明试跑，无需账号或个人项目。
+
 ## 当前生产模块
 
 ```text
@@ -17,9 +23,9 @@ skills/
 ├── game-footage-ingest-index/    # 下载验证、来源登记、OCR/ASR、镜头与人物索引
 ├── voxcpm-batch-dubbing/         # 授权声线、四版开头复用、分段生成和局部重配
 ├── subtitle-timeline/            # 语义断句、离线复听页、时间锁和整数帧契约
-├── zhangyanfa-track-design/      # 选镜、原文对读、动效、固定审核 UI、回扣核算
+├── zhangyanfa-track-design/      # 运镜匹配、原文对读、动态设定演示、固定审核 UI、回扣核算
 ├── zhangyanfa-score-and-mix/     # 曲库索引、跨期去重、候选与全长混音
-├── zhangyanfa-track-renderer/    # 720p 审片、单工 2K60 渲染、断点恢复和 QA
+├── zhangyanfa-track-renderer/    # 逐镜调色、透明动画、720p 审片、单工 2K60 渲染和 QA
 └── zhangyanfa-cover-production/ # 六个不同封面方案及选定后的多画幅制作
 ```
 
