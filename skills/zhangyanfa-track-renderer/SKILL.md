@@ -19,6 +19,8 @@ description: 将已批准的 A/B/C 计划和 BGM 安全地生成 720p 分轨与�
 - 读取 `delivery_spec.final_assembly` 与交付模式，执行[总控交付政策](../zhangyanfa-video-production/references/submission-contracts-v2.md#默认交付政策2026-10-24-起唯一维护位置)；独立交付无需装配应用；
 - resolver 分配的缓存、磁盘保留值和恢复目录可用；用户已明确冻结 iCloud 路径时遵守其配置，不私自迁移。
 
+采用[调色或动态演示分镜](../zhangyanfa-video-production/references/cine.md)时，用 workflow.py cine 按目标帧率和尺寸生成，核对 cine.json、成片起帧和透明通道。先调 A 轨，再叠原色 B、C，保留分轨和原始审批。
+
 ## 720p 审核
 
 先按需生成 A 全长代理，以及包含全部 active ranges 与时间码的 B/C 分轨审核文件；用户要求全长分轨时生成完整时间轴版本。随后必须生成一条覆盖 `[0,target_frame_count)` 的全长整合代理，真实包含：

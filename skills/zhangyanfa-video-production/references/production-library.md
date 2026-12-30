@@ -37,4 +37,8 @@ python3 scripts/workflow.py library focus REF --start 0
 - 首次用 `python3 scripts/workflow.py library build` 建索引。之后可用 `build --episode EPISODE_KEY` 刷新本期。全量构建只覆盖当时可读的记录，先确认项目索引及所需清单驻留本机。构建使用同目录快照，失败时保留旧库。无库时常规项目照常工作。自动更新异常时总控输出 library.refresh_warning。
 - 可选的本地 `case_notes.json` 为对象数组，每条含 episode、cue、text、technique，按原期与编号关联，单独标记历史反馈。只维护已确认过的具体案例。管理目录及数据库均不入共享仓库。
 - 工具默认允许素材库、制作缓存和目录清单中各项目的素材、配画、审片、正式输出、交付、封面目录。用户指定的库外原片只按 `external_files.json` 登记单文件真实路径与核过的 sha256、bytes、mtime_ns，文件变化时拒绝读取，重新核对后再登记。无远端抓取或发送权限。
-- MCP 采用本地 stdio。用装有可选 Python SDK 的解释器运行 `scripts/fox_production.py --workspace PATH serve`。仅开放六项查询与视觉工具。数据库重建、审批、媒体写入和发布均未接入 MCP。
+- MCP 采用本地 stdio。用装有可选 Python SDK 的解释器运行 `scripts/fox_production.py --workspace PATH serve`。开放七项只读工具，包括用 analyze_sequence 比较候选镜头的运镜、重心和光色。数据库重建、审批、媒体写入和发布均未接入 MCP。
+
+## 比较运镜与光色
+
+对检索命中的本机片段，用 analyze_sequence 或 workflow.py library cine 比较前后衔接。示例见[分镜与调色](cine.md)。

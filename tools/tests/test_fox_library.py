@@ -253,6 +253,7 @@ class LibraryTests(unittest.TestCase):
                         "inspect_visual",
                         "preview_frames",
                         "check_focus_sequence",
+                        "analyze_sequence",
                     },
                 )
                 self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
@@ -262,6 +263,23 @@ class LibraryTests(unittest.TestCase):
                 self.assertFalse(visual.isError)
                 frame = await session.call_tool("preview_frames", {"ref": str(self.media)})
                 self.assertEqual(frame.content[0].type, "image")
+                if importlib.util.find_spec("cv2") and importlib.util.find_spec("numpy"):
+                    clip = self.media.with_name("motion.mp4")
+                    subprocess.run([
+                        "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi",
+                        "-i", "testsrc2=s=320x180:r=24:d=1", "-pix_fmt", "yuv420p", str(clip),
+                    ], check=True, timeout=30)
+                    result = await session.call_tool("analyze_sequence", {
+                        "ref": str(clip), "start_s": 0, "end_s": 0.5, "look": "memory",
+                        "candidates": [dict(ref=str(clip), start_s=0.5, end_s=1)],
+                    })
+                    self.assertFalse(result.isError, result.content)
+                    self.assertEqual(result.structuredContent["reference"]["grade"]["look"], "memory")
+                    self.assertEqual(len(result.structuredContent["ranked"]), 1)
+                denied_analysis = await session.call_tool("analyze_sequence", {
+                    "ref": str(self.root / "file.mp4"), "start_s": 0, "end_s": 1,
+                })
+                self.assertTrue(denied_analysis.isError)
                 denied = await session.call_tool("preview_frames", {"ref": str(self.root / "file")})
                 self.assertTrue(denied.isError)
 

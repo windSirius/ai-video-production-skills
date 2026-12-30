@@ -16,7 +16,8 @@
 | 文件/库 | 版本范围 | 实际用途 |
 | --- | --- | --- |
 | `requirements.txt`：Pillow | `>=12.3.0,<13` | 镜头联系表、`render_evidence_cards.py` 的 B/C 排版、封面尺寸和比例检查 |
-| `requirements-dev.txt`：PyYAML | `>=6.0.3,<7`，并包含基础依赖 | 解析 Skill frontmatter、agents 元数据与仓库 YAML，拒绝重复键 |
+| `requirements-cine.txt` | NumPy 1.26–2.x、OpenCV headless 4.9 至 6 之前、ModernGL 5.10 至 6 之前，包含基础依赖 | 运镜、匹配、调色与三维或透明动画 |
+| `requirements-dev.txt`：PyYAML | `>=6.0.3,<7`，包含画面与基础依赖 | 解析 Skill frontmatter、agents 元数据与仓库 YAML，拒绝重复键 |
 | `requirements-legacy.txt`：certifi | `>=2026.7.22`，并包含基础依赖 | 旧 `fetch_bilibili_season.py` 的可选 CA 证书；没有时使用系统信任库 |
 | FunASR | 由独立 ASR 环境固定 | 仅 `transcribe_sensevoice.py` 执行真实转写时延迟导入；`--help` 不加载它 |
 
@@ -65,6 +66,18 @@ macOS 已安装 Homebrew 时可用 `brew install ffmpeg`。Ubuntu/Debian 使用 
 - Python HTTPS 证书失败：旧采集工具可安装 `requirements-legacy.txt`，或修复当前 Python 的证书信任；不要关闭 TLS 校验。
 - 找不到模型/服务：确认独立运行时及实际版本，不能为通过 QA 用合成静音或另一声线替代。
 - Skill 没出现或出现两个版本：检查安装路径与同名目录，参见 [INSTALL.md](INSTALL.md)。
+
+<a id="cine"></a>
+## 镜头分析和动态演示
+
+在同一个虚拟环境安装 [requirements-cine.txt](requirements-cine.txt)，避免同时安装多个提供 cv2 的 OpenCV 包。FFmpeg 需要 libx264、prores_ks、alphaextract 和常规缩放过滤器。macOS 需要支持 OpenGL 3.3 的图形环境。Ubuntu 无桌面机器可以使用 Mesa 的 EGL 后端和 Noto 中文字体。
+
+```bash
+sudo apt-get update
+sudo apt-get install ffmpeg libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri fonts-noto-cjk
+```
+
+字体缺字时可将 `FOX_CINE_FONT` 设为包含相应字符的字体文件绝对路径。OpenGL 不可用时仍可独立使用运镜分析、镜头匹配、SDR 调色、照片运镜和二维关系图。完整试跑会检查实际三维渲染。MCP 只提供查询分析，写入候选分镜走本地命令。
 
 ## 可选的制作检索服务
 

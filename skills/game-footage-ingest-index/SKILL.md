@@ -21,6 +21,8 @@ description: 获取、校验并索引游戏视频素材，建立可检索的镜�
 
 在下载或重新索引前，先用[制作检索](../zhangyanfa-video-production/references/production-library.md)的 `search_footage` 分别查动作与对白。用 `preview_frames` 复看最接近的片段，区分原片秒数和截取文件内秒数。候选不足时继续原有补源流程。索引中的旧期权限、他期回扣和文字命中都不代替当前审看与本期许可。
 
+同一桥段有多份可用录屏时，可用[镜头运动与连续性分析](../zhangyanfa-video-production/references/cine.md)对比上镜末段与候选首段，切点仍按原片核实。
+
 ## 模式
 
 - `reconnaissance`：写稿前梳理完整剧情、可见台词、人物、事件、证据与素材缺口。

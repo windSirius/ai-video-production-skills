@@ -25,6 +25,8 @@ description: 在最终 SRT 和整数帧时钟冻结后，为每条字幕设计�
 
 按[制作检索与画面复核](../zhangyanfa-video-production/references/production-library.md)，先用 `search_cases` 查同类已核案例和返修原因，结合当前口播决定构图。对选镜用 `preview_frames` 核关键动作；在真实合成预览上用 `inspect_visual` 检查四角、人物、字幕描边和原文红框。把逐句口播与各自停留时刻的原文配对，切换前后分开检查。已绑定的旧期有聚焦表时可用 `check_focus_sequence`。机器存疑处回看原画，辅助检查不更改门禁、时钟或审批。
 
+在语义匹配的候选中用 analyze_sequence 检查关键切镜。需要看懂动作顺序、数量、分支或关系变化时，先按口播做[运镜与动态演示分镜](../zhangyanfa-video-production/references/cine.md)，再与原始证据和字幕叠看。
+
 ## 轨道职责
 
 - **A轨**：全屏游戏画面、官方 PV/CG 或剧情过场，承担人物、行动、地点与情绪；禁止用制作方文字卡代替画面。默认不烧口播字幕，保留原生游戏/PV/UI 文字；水印、黑场和遮挡先实际检查，优先换成干净来源，不用裁切破坏叙事主体。

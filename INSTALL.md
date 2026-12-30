@@ -19,6 +19,10 @@ python tools/doctor.py
 
 `doctor.py` 检查 Python/Pillow 和 FFmpeg/FFprobe 是否可用，非零退出表示必要条件未满足。它不加载模型、不下载音频、不检查私人参考文件。开发者改装 `requirements-dev.txt` 并运行 `python tools/check.py`；依赖安装只在此虚拟环境生效，代理执行脚本时也须使用它的 Python。
 
+### 可选的镜头分析与画面制作
+
+在已激活的环境执行 `python -m pip install -r requirements-cine.txt`，然后运行 `python tools/try_cine.py`。可以在安装技能前先验证四项功能，详见[自检和样片说明](START_HERE.md#cine)。已有复制安装还要按下文更新宿主读取的副本。配置过 MCP 的用户请核对解释器并重启服务。
+
 ## 安装九个生产模块
 
 ```bash

@@ -1,0 +1,5 @@
+# Optional local shot analysis, color matching and transparent animation.
+-r requirements.txt
+numpy>=1.26,<3
+opencv-python-headless>=4.9,<6
+moderngl>=5.10,<6
